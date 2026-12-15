@@ -1,3 +1,5 @@
+const basePathService = require('./base-path');
+
 const _public = {};
 const TWO_DIRECTORIES_UP = '../../';
 const FOUR_DIRECTORIES_UP = '../../../../';
@@ -20,7 +22,8 @@ function isFirstPage(pageNumber){
 }
 
 function buildPrefixes(levelsUp){
-  return { asset: levelsUp, post: levelsUp };
+  const prefix = basePathService.resolvePrefix(levelsUp);
+  return { asset: prefix, post: prefix };
 }
 
 module.exports = _public;

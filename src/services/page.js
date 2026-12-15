@@ -2,6 +2,7 @@ const { EXCERPT, DESCRIPTION } = require('../constants/postIntroTypes');
 const configService = require('./config');
 const articleDateService = require('./article-date');
 const domService = require('./dom');
+const pageLinkService = require('./page-link');
 const settingsService = require('./settings');
 const templateService = require('./template');
 const translationService = require('./translation');
@@ -19,7 +20,7 @@ function buildPageBody(posts, page, total, postHrefPrefix, lang){
   return `
     <main class="tn-main">
       ${buildPostList(posts, page, postHrefPrefix, lang)}
-      ${handleFooter(page, total, translationService.get(lang))}
+      ${handleFooter(page, total, translationService.get(lang), lang)}
     </main>
   `;
 }
@@ -67,9 +68,9 @@ function handleHTMLTags(text){
   return text.replace(regex, (match) => `<code>${escape(match)}</code>`);
 }
 
-function handleFooter(page, total, translations){
-  const prevLink = buildPreviousPageLink(page, translations);
-  const nextLink = buildNextPageLink(page, total, translations);
+function handleFooter(page, total, translations, lang){
+  const prevLink = buildPreviousPageLink(page, translations, lang);
+  const nextLink = buildNextPageLink(page, total, translations, lang);
   return prevLink || nextLink ? buildFooter(prevLink, nextLink) : '';
 }
 
@@ -77,21 +78,12 @@ function buildFooter(prevLink, nextLink){
   return `<footer class="tn-footer"><nav>${prevLink}${nextLink}</nav></footer>`;
 }
 
-function buildPreviousPageLink(page, { newer }){
-  return page > 1 ? `<a href="${buildPreviousPageLinkHref(page)}" class="tn-newer-link">${newer}</a>` : '';
+function buildPreviousPageLink(page, { newer }, lang){
+  return page > 1 ? `<a href="${pageLinkService.buildPreviousHref(page, lang)}" class="tn-newer-link">${newer}</a>` : '';
 }
 
-function buildPreviousPageLinkHref(page){
-  return page === 2 ? '../../' : `../${page - 1}`;
-}
-
-function buildNextPageLink(page, total, { older }){
-  return page !== total ? `<a href="${buildNextPageLinkHref(page)}" class="tn-older-link">${older}</a>` : '';
-}
-
-function buildNextPageLinkHref(page){
-  const nextPageNumber = page + 1;
-  return page === 1 ? `p/${nextPageNumber}` : `../${nextPageNumber}`;
+function buildNextPageLink(page, total, { older }, lang){
+  return page !== total ? `<a href="${pageLinkService.buildNextHref(page, lang)}" class="tn-older-link">${older}</a>` : '';
 }
 
 function handleLinkAttrs({ external }){

@@ -36,6 +36,13 @@ module.exports = {
   url: 'https://rafaelcamargo.com/blog',
   // [Required ]Production URL where the blog will be deployed to.
   // Used to build absolute URLs on RSS Feeds.
+  basePath: '/blog',
+  // Path of the domain where the blog is served.
+  // When set, all links of the blog start at the root of the domain
+  // (for example '/blog/a/triven.css'), so every page works at any
+  // address that serves it, such as '/blog' and '/blog/' (a blog served
+  // behind a proxy, for example). Use '/' for a blog at the root.
+  // Default: not set, and the links are relative to each page.
   sourceDirectory: './posts',
   // Directory where triven will look for markdown files.
   // Default: Root directory of your project ('./').

@@ -1,5 +1,6 @@
 const path = require('path');
 const assetsService = require('./assets');
+const basePathService = require('./base-path');
 const articleDateService = require('./article-date');
 const configService = require('./config');
 const domService = require('./dom');
@@ -23,7 +24,7 @@ _public.build = ({ filepath, summary, markdownText }, languages = []) => {
         summary.lang
       )
     ),
-    { baseDir: path.dirname(filepath), assetsDirPrefix: '../' }
+    { baseDir: path.dirname(filepath), assetsDirPrefix: basePathService.resolvePrefix('../') }
   );
   return {
     summary: { ...summary, excerpt: excerptService.extract(article, summary) },
@@ -77,7 +78,8 @@ function buildFooter(languages, lang){
 
 function buildSeeAllPostsLink(languages, lang){
   const { seeAllPosts } = translationService.get(lang);
-  const href = languages.length > 1 ? `../l/${lang}` : '../';
+  const prefix = basePathService.resolvePrefix('../');
+  const href = languages.length > 1 ? `${prefix}l/${lang}` : prefix;
   return `<a href=${href}>${seeAllPosts}</a>`;
 }
 
