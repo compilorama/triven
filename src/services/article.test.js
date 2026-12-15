@@ -120,4 +120,36 @@ describe('Articles Service', () => {
     expect(article).toContain('<p>en-US</p>');
     expect(article).toContain('<div>456</div>');
   });
+
+  describe('with a base path', () => {
+    beforeEach(() => {
+      mockTrivenConfig({ basePath: '/blog' });
+    });
+
+    afterEach(() => {
+      mockTrivenConfig({});
+    });
+
+    it('should link relative assets from the root of the domain', () => {
+      const filepaths = [path.join(__dirname, '../mocks/images.md')];
+      const [postData] = postsService.buildData(filepaths);
+      const { article } = articleService.build(postData);
+      expect(article).toContain('<img src="/blog/a/');
+      expect(article).not.toContain('../a/');
+    });
+
+    it('should See All Posts link point to the base path if blog contains just one language', () => {
+      const filepaths = [path.join(__dirname, '../mocks/images.md')];
+      const [postData] = postsService.buildData(filepaths);
+      const { article } = articleService.build(postData, ['en-US']);
+      expect(article).toContain('<a href="/blog/">See all posts</a>');
+    });
+
+    it('should See All Posts link point to language-specific homepage if blog contains more than one language', () => {
+      const filepaths = [path.join(__dirname, '../mocks/images.md')];
+      const [postData] = postsService.buildData(filepaths);
+      const { article } = articleService.build(postData, ['en-US', 'pt-BR']);
+      expect(article).toContain('<a href="/blog/l/en-US">See all posts</a>');
+    });
+  });
 });

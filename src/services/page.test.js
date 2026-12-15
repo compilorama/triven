@@ -412,4 +412,57 @@ describe('Page Service', () => {
       done();
     });
   });
+
+  describe('with a base path', () => {
+    beforeEach(() => {
+      mockTrivenConfig({ basePath: '/blog' });
+    });
+
+    afterEach(() => {
+      mockTrivenConfig({});
+    });
+
+    it('should link the base path from the second page', done => {
+      const [first, second] = postsMock;
+      buildPage([first, second], { page: 2, total: 2 }, page => {
+        expect(page).toContain('<a href="/blog/" class="tn-newer-link">Newer</a>');
+        done();
+      });
+    });
+
+    it('should link newer and older pages from the root of the domain', done => {
+      const [first, second] = postsMock;
+      buildPage([first, second], { page: 3, total: 6 }, page => {
+        expect(page).toContain('<a href="/blog/p/2" class="tn-newer-link">Newer</a>');
+        expect(page).toContain('<a href="/blog/p/4" class="tn-older-link">Older</a>');
+        done();
+      });
+    });
+
+    it('should link older pages from the first page', done => {
+      const [first, second] = postsMock;
+      buildPage([first, second], { page: 1, total: 2 }, page => {
+        expect(page).toContain('<a href="/blog/p/2" class="tn-older-link">Older</a>');
+        done();
+      });
+    });
+
+    it('should keep the pages of a language-specific homepage inside the directory of the language', done => {
+      const [first, second] = postsMock;
+      buildPage([first, second], { page: 2, total: 3, lang: 'es-ES' }, page => {
+        expect(page).toContain('<a href="/blog/l/es-ES/" class="tn-newer-link">Newer</a>');
+        expect(page).toContain('<a href="/blog/l/es-ES/p/3" class="tn-older-link">Older</a>');
+        done();
+      });
+    });
+
+    it('should link the posts and the assets from the root of the domain', done => {
+      const [first] = postsMock;
+      buildPage([first], { page: 1, total: 1, hrefPrefixes: { post: '/blog/', asset: '/blog/' } }, page => {
+        expect(page).toContain(`<a href="/blog/${first.url.replace('.html', '')}">`);
+        expect(page).toContain('href="/blog/a/triven-');
+        done();
+      });
+    });
+  });
 });

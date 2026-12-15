@@ -317,4 +317,12 @@ describe('Template Service', () => {
       done();
     });
   });
+
+  it('should link the base stylesheet of an article from the root of the domain if a base path is set', done => {
+    mockTrivenConfig({ basePath: '/blog' });
+    mount(() => {
+      expect(templateService.getArticleTemplate()).toContain(`<link rel="stylesheet" href="/blog/a/triven-${getExpectedTrivenStylesheetHash()}.css">`);
+      done();
+    });
+  });
 });

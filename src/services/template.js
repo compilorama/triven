@@ -1,5 +1,6 @@
 const path = require('path');
 const assetsService = require('./assets');
+const basePathService = require('./base-path');
 const configService = require('./config');
 const domService = require('./dom');
 const { fileService } = require('./file');
@@ -7,7 +8,7 @@ const stylesService = require('./styles');
 
 const _public = {};
 
-_public.getArticleTemplate = ({ lang } = {}) => getTemplateByName('article', '../', lang);
+_public.getArticleTemplate = ({ lang } = {}) => getTemplateByName('article', basePathService.resolvePrefix('../'), lang);
 
 _public.getHomepageTemplate = ({ assetsDirPrefix = '', customLang } = {}) => {
   const language = customLang || configService.get().lang;
