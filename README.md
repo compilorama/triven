@@ -41,7 +41,8 @@ module.exports = {
   // When set, all links of the blog start at the root of the domain
   // (for example '/blog/a/triven.css'), so every page works at any
   // address that serves it, such as '/blog' and '/blog/' (a blog served
-  // behind a proxy, for example). Use '/' for a blog at the root.
+  // behind a proxy, for example). Starts with a slash. Use '/' for a
+  // blog at the root.
   // Default: not set, and the links are relative to each page.
   sourceDirectory: './posts',
   // Directory where triven will look for markdown files.

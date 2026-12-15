@@ -1,7 +1,11 @@
-const homepageHrefService = require('./homepage-href');
 const { mockTrivenConfig } = require('./testing');
+const homepageHrefService = require('./homepage-href');
 
 describe('Homepage Href Service', () => {
+  afterEach(() => {
+    mockTrivenConfig({});
+  });
+
   it('should build appropriate href prefixes for the first page of a multi language home page', () => {
     const params = { pageNumber: 1 };
     expect(homepageHrefService.buildHrefPrefixes(params)).toEqual({
@@ -34,19 +38,23 @@ describe('Homepage Href Service', () => {
     });
   });
 
-  describe('with a base path', () => {
-    beforeEach(() => {
-      mockTrivenConfig({ basePath: '/blog' });
-    });
+  it('should build prefixes from the root of the domain for the first page of a multi language home page if a base path is set', () => {
+    mockTrivenConfig({ basePath: '/blog' });
+    expect(homepageHrefService.buildHrefPrefixes({ pageNumber: 1 })).toEqual({ asset: '/blog/', post: '/blog/' });
+  });
 
-    afterEach(() => {
-      mockTrivenConfig({});
-    });
+  it('should build prefixes from the root of the domain for pages other than first one of a multi language home page if a base path is set', () => {
+    mockTrivenConfig({ basePath: '/blog' });
+    expect(homepageHrefService.buildHrefPrefixes({ pageNumber: 2 })).toEqual({ asset: '/blog/', post: '/blog/' });
+  });
 
-    it('should build prefixes that start at the root of the domain on every kind of page', () => {
-      [{ pageNumber: 1 }, { pageNumber: 2 }, { pageNumber: 1, lang: 'es-ES' }, { pageNumber: 2, lang: 'es-ES' }].forEach(params => {
-        expect(homepageHrefService.buildHrefPrefixes(params)).toEqual({ asset: '/blog/', post: '/blog/' });
-      });
-    });
+  it('should build prefixes from the root of the domain for the first page of a specific language home page if a base path is set', () => {
+    mockTrivenConfig({ basePath: '/blog' });
+    expect(homepageHrefService.buildHrefPrefixes({ pageNumber: 1, lang: 'es-ES' })).toEqual({ asset: '/blog/', post: '/blog/' });
+  });
+
+  it('should build prefixes from the root of the domain for pages other than first one of a specific language home page if a base path is set', () => {
+    mockTrivenConfig({ basePath: '/blog' });
+    expect(homepageHrefService.buildHrefPrefixes({ pageNumber: 2, lang: 'es-ES' })).toEqual({ asset: '/blog/', post: '/blog/' });
   });
 });

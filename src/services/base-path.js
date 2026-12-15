@@ -7,8 +7,8 @@ const _public = {};
 _public.isSet = () => configService.get().basePath !== undefined;
 
 _public.getPrefix = () => {
-  const segments = configService.get().basePath.split('/').filter(Boolean);
-  return `/${segments.map(segment => `${segment}/`).join('')}`;
+  const { basePath } = configService.get();
+  return basePath.endsWith('/') ? basePath : `${basePath}/`;
 };
 
 _public.resolvePrefix = relativePrefix => _public.isSet() ? _public.getPrefix() : relativePrefix;
