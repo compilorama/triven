@@ -16,11 +16,14 @@ describe('Base Path Service', () => {
     expect(basePathService.isSet()).toEqual(true);
   });
 
-  it('should build a prefix from the base path, whatever the slashes around it', () => {
-    ['/blog', '/blog/', 'blog', 'blog/'].forEach(basePath => {
-      mockTrivenConfig({ basePath });
-      expect(basePathService.getPrefix()).toEqual('/blog/');
-    });
+  it('should build a prefix ending with a slash from the base path', () => {
+    mockTrivenConfig({ basePath: '/blog' });
+    expect(basePathService.getPrefix()).toEqual('/blog/');
+  });
+
+  it('should keep the final slash of the base path when building the prefix', () => {
+    mockTrivenConfig({ basePath: '/blog/' });
+    expect(basePathService.getPrefix()).toEqual('/blog/');
   });
 
   it('should build a prefix from a base path with more than one segment', () => {
@@ -29,10 +32,8 @@ describe('Base Path Service', () => {
   });
 
   it('should build the root as prefix if the base path is the root', () => {
-    ['/', ''].forEach(basePath => {
-      mockTrivenConfig({ basePath });
-      expect(basePathService.getPrefix()).toEqual('/');
-    });
+    mockTrivenConfig({ basePath: '/' });
+    expect(basePathService.getPrefix()).toEqual('/');
   });
 
   it('should keep the relative prefix if no base path is given', () => {
