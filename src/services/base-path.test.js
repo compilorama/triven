@@ -1,3 +1,4 @@
+const domService = require('./dom');
 const {
   getExpectedTrivenStylesheetHash,
   mockTrivenConfig,
@@ -12,7 +13,7 @@ describe('Base Path Service', () => {
   function buildPosts(lang, year, total){
     const posts = Array.from({ length: total }, (item, index) => {
       const number = String(index + 1).padStart(2, '0');
-      const content = `date: ${year}-01-${number}\nlang: ${lang}\n\n---\n\n![logo](./logo.png)`;
+      const content = `title: Post ${number}\ndate: ${year}-01-${number}\nlang: ${lang}\n\n---\n\n![logo](./logo.png)`;
       return [`${lang}-${number}.md`, content];
     });
     return Object.fromEntries(posts);
@@ -27,17 +28,20 @@ describe('Base Path Service', () => {
       ...buildPosts('pt-BR', 2021, 11)
     });
     await runCommand(directory, ['build']);
-    return page => {
-      const html = readProjectFile(directory, `triven/${page}index.html`);
-      return Array.from(html.matchAll(/ (?:href|src)="([^"]*)"/g), match => match[1]);
-    };
+    return { readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
-  function buildAssets(prefix){
-    return [
-      `${prefix}a/triven-${getExpectedTrivenStylesheetHash()}.css`,
-      `${prefix}a/logo-6b9a255106bdd43bf460d7a8e484903b.png`
-    ];
+  function getElements(html, selector){
+    const $ = domService.parseHTMLString(html);
+    return $(selector).toArray().map(element => $.html(element));
+  }
+
+  function getPageLinks(html){
+    return getElements(html, 'a');
+  }
+
+  function getPageAssets(html){
+    return getElements(html, 'link, img');
   }
 
   afterEach(() => {
@@ -50,38 +54,85 @@ describe('Base Path Service', () => {
   });
 
   it('should use links relative to each page if there is no base path', async () => {
-    const readLinks = await buildBlog();
-    const [stylesheet, logo] = buildAssets('../');
-    expect(readLinks('en-US-01/')).toEqual([stylesheet, logo, '../l/en-US']);
-    expect(readLinks('')).toEqual(expect.arrayContaining(['en-US-21', 'p/2', 'l/pt-BR/', 'l/pt-BR/feed.atom']));
-    expect(readLinks('p/2/')).toEqual(expect.arrayContaining(['../../en-US-11', '../../', '../3', '../../feed.atom']));
-    expect(readLinks('l/pt-BR/')).toEqual(expect.arrayContaining(['../../pt-BR-11', 'p/2', '../../l/en-US/']));
-    expect(readLinks('l/pt-BR/p/2/')).toEqual(expect.arrayContaining(['../../../../pt-BR-01', '../../']));
+    const { readHtmlPage } = await buildBlog();
+    expect(getPageAssets(readHtmlPage('/en-US-01'))).toEqual([
+      `<link rel="stylesheet" href="../a/triven-${getExpectedTrivenStylesheetHash()}.css">`,
+      '<img src="../a/logo-6b9a255106bdd43bf460d7a8e484903b.png" alt="logo">'
+    ]);
+    expect(getPageLinks(readHtmlPage('/en-US-01'))).toEqual(['<a href="../l/en-US">See all posts</a>']);
+    expect(getPageLinks(readHtmlPage('/'))).toEqual(expect.arrayContaining([
+      '<a href="en-US-21">Post 21</a>',
+      '<a href="p/2" class="tn-older-link">Older</a>',
+      '<a href="l/pt-BR/">Português BR</a>',
+      '<a href="l/pt-BR/feed.atom">Português BR</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/p/2'))).toEqual(expect.arrayContaining([
+      '<a href="../../en-US-11">Post 11</a>',
+      '<a href="../../" class="tn-newer-link">Newer</a>',
+      '<a href="../3" class="tn-older-link">Older</a>',
+      '<a href="../../feed.atom">Multi-language</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/l/pt-BR'))).toEqual(expect.arrayContaining([
+      '<a href="../../pt-BR-11">Post 11</a>',
+      '<a href="p/2" class="tn-older-link">Older</a>',
+      '<a href="../../l/en-US/">English US</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/l/pt-BR/p/2'))).toEqual(expect.arrayContaining([
+      '<a href="../../../../pt-BR-01">Post 01</a>',
+      '<a href="../../" class="tn-newer-link">Newer</a>'
+    ]));
   });
 
-  it('should start all links at the base path set with or without a final slash', async () => {
-    const withoutSlash = await buildBlog('/blog');
-    const pages = ['en-US-01/', '', 'p/2/', 'p/3/', 'l/en-US/', 'l/en-US/p/2/'];
-    const links = pages.map(withoutSlash);
-    const withSlash = await buildBlog('/blog/');
-    const [article, homepage, secondPage, thirdPage, english, englishSecondPage] = links;
-    const [stylesheet, logo] = buildAssets('/blog/');
-    expect(pages.map(withSlash)).toEqual(links);
-    expect(links.flat().filter(link => !link.startsWith('/blog/'))).toEqual([]);
-    expect(article).toEqual([stylesheet, logo, '/blog/l/en-US']);
-    expect(homepage).toEqual(expect.arrayContaining([
-      '/blog/en-US-21', '/blog/p/2', '/blog/', '/blog/l/pt-BR/', '/blog/feed.atom', '/blog/l/pt-BR/feed.atom'
+  it.each(['/blog', '/blog/'])('should start all links at the base path if it is set as %s', async basePath => {
+    const { readHtmlPage } = await buildBlog(basePath);
+    const pageSlugs = ['/en-US-01', '/', '/p/2', '/p/3', '/l/en-US', '/l/en-US/p/2'];
+    const links = pageSlugs.flatMap(pageSlug => getPageLinks(readHtmlPage(pageSlug)));
+    expect(links.filter(link => !link.startsWith('<a href="/blog/'))).toEqual([]);
+    expect(getPageAssets(readHtmlPage('/en-US-01'))).toEqual([
+      `<link rel="stylesheet" href="/blog/a/triven-${getExpectedTrivenStylesheetHash()}.css">`,
+      '<img src="/blog/a/logo-6b9a255106bdd43bf460d7a8e484903b.png" alt="logo">'
+    ]);
+    expect(getPageLinks(readHtmlPage('/en-US-01'))).toEqual(['<a href="/blog/l/en-US">See all posts</a>']);
+    expect(getPageLinks(readHtmlPage('/'))).toEqual(expect.arrayContaining([
+      '<a href="/blog/en-US-21">Post 21</a>',
+      '<a href="/blog/p/2" class="tn-older-link">Older</a>',
+      '<a href="/blog/">Multi-language</a>',
+      '<a href="/blog/l/pt-BR/">Português BR</a>',
+      '<a href="/blog/feed.atom">Multi-language</a>',
+      '<a href="/blog/l/pt-BR/feed.atom">Português BR</a>'
     ]));
-    expect(secondPage).toEqual(expect.arrayContaining(['/blog/en-US-11', '/blog/', '/blog/p/3']));
-    expect(thirdPage).toEqual(expect.arrayContaining(['/blog/p/2', '/blog/p/4']));
-    expect(english).toEqual(expect.arrayContaining(['/blog/l/en-US/p/2', '/blog/l/en-US/']));
-    expect(englishSecondPage).toEqual(expect.arrayContaining(['/blog/l/en-US/', '/blog/l/en-US/p/3']));
+    expect(getPageLinks(readHtmlPage('/p/2'))).toEqual(expect.arrayContaining([
+      '<a href="/blog/en-US-11">Post 11</a>',
+      '<a href="/blog/" class="tn-newer-link">Newer</a>',
+      '<a href="/blog/p/3" class="tn-older-link">Older</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/p/3'))).toEqual(expect.arrayContaining([
+      '<a href="/blog/p/2" class="tn-newer-link">Newer</a>',
+      '<a href="/blog/p/4" class="tn-older-link">Older</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/l/en-US'))).toEqual(expect.arrayContaining([
+      '<a href="/blog/l/en-US/p/2" class="tn-older-link">Older</a>',
+      '<a href="/blog/l/en-US/">English US</a>'
+    ]));
+    expect(getPageLinks(readHtmlPage('/l/en-US/p/2'))).toEqual(expect.arrayContaining([
+      '<a href="/blog/l/en-US/" class="tn-newer-link">Newer</a>',
+      '<a href="/blog/l/en-US/p/3" class="tn-older-link">Older</a>'
+    ]));
   });
 
   it('should start all links at the root of the domain if the base path is a slash', async () => {
-    const readLinks = await buildBlog('/');
-    const [stylesheet, logo] = buildAssets('/');
-    expect(readLinks('en-US-01/')).toEqual([stylesheet, logo, '/l/en-US']);
-    expect(readLinks('p/2/')).toEqual(expect.arrayContaining(['/en-US-11', '/', '/p/3', '/l/pt-BR/', '/feed.atom']));
+    const { readHtmlPage } = await buildBlog('/');
+    expect(getPageAssets(readHtmlPage('/en-US-01'))).toEqual([
+      `<link rel="stylesheet" href="/a/triven-${getExpectedTrivenStylesheetHash()}.css">`,
+      '<img src="/a/logo-6b9a255106bdd43bf460d7a8e484903b.png" alt="logo">'
+    ]);
+    expect(getPageLinks(readHtmlPage('/en-US-01'))).toEqual(['<a href="/l/en-US">See all posts</a>']);
+    expect(getPageLinks(readHtmlPage('/p/2'))).toEqual(expect.arrayContaining([
+      '<a href="/en-US-11">Post 11</a>',
+      '<a href="/" class="tn-newer-link">Newer</a>',
+      '<a href="/p/3" class="tn-older-link">Older</a>',
+      '<a href="/l/pt-BR/">Português BR</a>',
+      '<a href="/feed.atom">Multi-language</a>'
+    ]));
   });
 });

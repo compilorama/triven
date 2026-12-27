@@ -11,7 +11,7 @@ describe('Template Service', () => {
       ...files
     });
     await runCommand(directory, ['build']);
-    return page => readProjectFile(directory, `triven/${page}index.html`);
+    return { readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
   it('should get the default templates if no options are given', () => {
@@ -20,23 +20,23 @@ describe('Template Service', () => {
   });
 
   it('should use custom article and homepage templates', async () => {
-    const read = await buildBlog({ article: './custom-article.html', homepage: './custom-homepage.html' });
-    expect(read('new-year/')).toContain('<html dir="ltr" lang="en-US">');
-    expect(read('new-year/')).toContain('<body><header>Custom Article Header</header><main class="tn-main">');
-    expect(read('')).toContain('<body><h1>My Custom Homepage Title</h1><main class="tn-main">');
+    const { readHtmlPage } = await buildBlog({ article: './custom-article.html', homepage: './custom-homepage.html' });
+    expect(readHtmlPage('/new-year')).toContain('<html dir="ltr" lang="en-US">');
+    expect(readHtmlPage('/new-year')).toContain('<body><header>Custom Article Header</header><main class="tn-main">');
+    expect(readHtmlPage('/')).toContain('<body><h1>My Custom Homepage Title</h1><main class="tn-main">');
   });
 
   it('should place the article footer where the article template sets it', async () => {
-    const read = await buildBlog({ article: './custom-footer-article.html' });
-    expect(read('new-year/')).toContain([
+    const { readHtmlPage } = await buildBlog({ article: './custom-footer-article.html' });
+    expect(readHtmlPage('/new-year')).toContain([
       '</article></main><div>Content between post and navigation</div>',
       '<div class="custom-footer"><footer class="tn-footer"><a href="../">See all posts</a></footer></div>'
     ].join(''));
   });
 
   it('should place the article footer at the end of the article if the template does not set it', async () => {
-    const read = await buildBlog({ article: './custom-article.html' });
-    expect(read('new-year/'))
+    const { readHtmlPage } = await buildBlog({ article: './custom-article.html' });
+    expect(readHtmlPage('/new-year'))
       .toContain('<footer class="tn-footer"><a href="../">See all posts</a></footer></article>');
   });
 
@@ -56,26 +56,26 @@ describe('Template Service', () => {
       'portuguese.md': readMock('portuguese.md')
     });
     await runCommand(directory, ['build']);
-    const read = page => readProjectFile(directory, `triven/${page}index.html`);
-    expect(read('new-year/')).toContain('<body>1|2|Hello<main');
-    expect(read('portuguese/')).toContain('<body>1|2|Olá<main');
-    expect(read('')).toContain('<body>1|2|Hello<main');
-    expect(read('l/pt-BR/')).toContain('<body>1|2|Olá<main');
+    const readHtmlPage = pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`);
+    expect(readHtmlPage('/new-year')).toContain('<body>1|2|Hello<main');
+    expect(readHtmlPage('/portuguese')).toContain('<body>1|2|Olá<main');
+    expect(readHtmlPage('/')).toContain('<body>1|2|Hello<main');
+    expect(readHtmlPage('/l/pt-BR')).toContain('<body>1|2|Olá<main');
   });
 
   it('should add the charset and viewport meta tags if the templates do not have them', async () => {
-    const read = await buildBlog({ article: './custom-article.html', homepage: './custom-homepage.html' });
+    const { readHtmlPage } = await buildBlog({ article: './custom-article.html', homepage: './custom-homepage.html' });
     const tags = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">';
-    expect(read('new-year/')).toContain(tags);
-    expect(read('')).toContain(tags);
+    expect(readHtmlPage('/new-year')).toContain(tags);
+    expect(readHtmlPage('/')).toContain(tags);
   });
 
   it('should not add the charset and viewport meta tags if the templates have them', async () => {
-    const read = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       article: './custom-article-meta-tags.html',
       homepage: './custom-homepage-meta-tags.html'
     });
-    const pages = [read('new-year/'), read('')];
+    const pages = [readHtmlPage('/new-year'), readHtmlPage('/')];
     pages.forEach(page => {
       expect(page.match(/<meta charset="[^"]*">/g)).toEqual(['<meta charset="ISO-8859-1">']);
       expect(page.match(/<meta name="viewport" content="[^"]*">/g))
