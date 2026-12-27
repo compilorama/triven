@@ -206,4 +206,33 @@ describe('Homepage Service', () => {
       ...[1, 2, 3, 4, 5, 6, 7, 8].map(number => `Undated ${number}`)
     ]);
   });
+
+
+  it('should write only the main homepage and feed if other languages have only unlisted posts', async () => {
+    const { directory, readHomepage } = await buildBlog({
+      'triven.config.js': 'module.exports = { url: \'https://myblog.com\' };',
+      'english.md': buildPost({ title: 'English' }),
+      'french.md': buildPost({ title: 'French', lang: 'fr', unlisted: true })
+    });
+    const files = listProjectFiles(`${directory}/triven`);
+    expect(files.filter(path => path.startsWith('l/'))).toEqual([]);
+    expect(files).toEqual(expect.arrayContaining(['feed.atom', 'french/index.html']));
+    expect(readHomepage()).not.toContain('tn-settings-language');
+    expect(readHomepage()).toContain('<a href="feed.atom">RSS Feed</a>');
+  });
+
+  it('should leave a language with only unlisted posts out of homepages, feeds and menus', async () => {
+    const { directory, readHomepage } = await buildBlog({
+      'triven.config.js': 'module.exports = { url: \'https://myblog.com\' };',
+      'english.md': buildPost({ title: 'English' }),
+      'portuguese.md': buildPost({ title: 'Portuguese', lang: 'pt-BR' }),
+      'french.md': buildPost({ title: 'French', lang: 'fr', unlisted: true })
+    });
+    expect(listProjectFiles(`${directory}/triven/l`)).toEqual([
+      'en-US/feed.atom', 'en-US/index.html', 'pt-BR/feed.atom', 'pt-BR/index.html'
+    ]);
+    const pages = ['', 'l/en-US/', 'l/pt-BR/'].map(page => readHomepage(page));
+    pages.forEach(page => expect(page).toContain('l/pt-BR/feed.atom'));
+    pages.forEach(page => expect(page).not.toContain('l/fr'));
+  });
 });

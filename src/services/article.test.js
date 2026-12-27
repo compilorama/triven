@@ -165,4 +165,19 @@ describe('Articles Service', () => {
     expect(readArticle('new-year')).toContain('<a href="../l/en-US">See all posts</a>');
     expect(readArticle('portuguese')).toContain('<a href="../l/pt-BR">See all posts</a>');
   });
+
+
+  it('should link See All Posts of an unlisted post to the main homepage if its language has none', async () => {
+    const files = {
+      'new-year.md': readMock('new-year.md'),
+      'portuguese.md': readMock('portuguese.md'),
+      'unlisted.md': 'lang: fr\nunlisted: true\n---\nSecret.'
+    };
+    const relative = await buildArticles(files);
+    const based = await buildArticles({ ...files, 'triven.config.js': 'module.exports = { basePath: \'/blog\' };' });
+    expect(relative.readArticle('unlisted')).toContain('<a href="../">See all posts</a>');
+    expect(relative.readArticle('new-year')).toContain('<a href="../l/en-US">See all posts</a>');
+    expect(based.readArticle('unlisted')).toContain('<a href="/blog/">See all posts</a>');
+    expect(based.readArticle('new-year')).toContain('<a href="/blog/l/en-US">See all posts</a>');
+  });
 });

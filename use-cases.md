@@ -63,11 +63,12 @@ Internal details (which module writes a file, how a cache works) do not belong h
 
 ## Multiple languages
 
-- Write only the main homepage if all posts have the same language.
-- Write the main homepage with all posts, and one homepage per language in `l/{lang}`, if posts have more than one language.
+- Write only the main homepage if all listed posts have the same language.
+- Write the main homepage with all posts, and one homepage per language in `l/{lang}`, if listed posts have more than one language.
 - Paginate the homepage of each language separately.
 - Show a language menu on the homepages.
-- Link "See all posts" to the homepage of the language of the post.
+- Consider only the languages of listed posts on homepages, feeds and menus.
+- Link "See all posts" to the homepage of the language of the post, or to the main homepage if that language has none.
 - Mark a post listed on a homepage of another language with its own language.
 
 ## Feed
@@ -76,7 +77,7 @@ Internal details (which module writes a file, how a cache works) do not belong h
 - Do not write a feed, nor link to it on the homepages, if `url` is not set.
 - Leave posts without a date out of the feeds.
 - Fill each feed with the 10 newest posts that have a date, or write it without entries if there is none.
-- Write one feed per language, besides the main one, if posts have more than one language.
+- Write one feed per language, besides the main one, if listed posts have more than one language.
 - Leave unlisted posts out.
 - Link an external post to its own URL.
 

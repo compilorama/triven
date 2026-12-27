@@ -5,9 +5,9 @@ const configService = require('./config');
 const dateService = require('./date');
 const domService = require('./dom');
 const homepageService = require('./homepage');
-const listService = require('./list');
 const postsService = require('./posts');
 const stylesService = require('./styles');
+const summaryService = require('./summary');
 const templateService = require('./template');
 
 const _public = {};
@@ -48,12 +48,8 @@ function convertMarkdownFilesToHTML(filepaths, outputDirectory){
 
 function buildPostsData(filepaths){
   const posts = postsService.buildData(filepaths);
-  const languages = identifyPostLanguages(posts.map(post => post.summary));
+  const languages = summaryService.identifyListedLanguages(posts.map(post => post.summary));
   return { posts, languages };
-}
-
-function identifyPostLanguages(postSummaries){
-  return listService.rejectRepeatedValues(postSummaries.map(summary => summary.lang));
 }
 
 function buildArticle(data, outputDirectory, languages){
