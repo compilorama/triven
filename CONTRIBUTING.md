@@ -4,12 +4,12 @@
 
 2. Clone the repo:
 ``` bash
-git clone git@github.com:glorious-codes/glorious-triven.git
+git clone git@github.com:compilorama/triven.git
 ```
 
 3. Go to the project directory
 ``` bash
-cd glorious-triven
+cd triven
 ```
 
 4. Install the project dependencies

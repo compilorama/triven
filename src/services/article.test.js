@@ -90,7 +90,7 @@ describe('Articles Service', () => {
         'const other = "value";',
         '```',
         '```',
-        'npm install -D @glorious/triven',
+        'npm install -D @compilorama/triven',
         '```'
       ].join('\n')
     });
@@ -100,7 +100,7 @@ describe('Articles Service', () => {
       ' name = <span class="hljs-string">"Rafael"</span>;\n</code></pre>'
     ].join(''));
     expect(article).toContain('<pre><code class="language-unknown">const other = "value";\n</code></pre>');
-    expect(article).toContain('<pre><code>npm install -D @glorious/triven\n</code></pre>');
+    expect(article).toContain('<pre><code>npm install -D @compilorama/triven\n</code></pre>');
   });
 
   it('should set the social image with an absolute url and its optional alternative text', async () => {
