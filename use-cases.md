@@ -47,6 +47,7 @@ Internal details (which module writes a file, how a cache works) do not belong h
 ## Homepage
 
 - List the posts from the newest to the oldest, each one with title, date, introduction and link.
+- List the posts without a date after all the posts with a date.
 - Use the first 340 characters of the post as introduction by default.
 - Use the `excerpt` set on the post metadata as introduction.
 - Use the post description as introduction if `homepagePostIntroType` is `description`.
@@ -71,7 +72,9 @@ Internal details (which module writes a file, how a cache works) do not belong h
 ## Feed
 
 - Write `feed.atom` with absolute URLs if `url` is set.
-- Do not write a feed if `url` is not set.
+- Do not write a feed, nor link to it on the homepages, if `url` is not set.
+- Leave posts without a date out of the feeds.
+- Fill each feed with the 10 newest posts that have a date, or write it without entries if there is none.
 - Write one feed per language, besides the main one, if posts have more than one language.
 - Leave unlisted posts out.
 - Link an external post to its own URL.

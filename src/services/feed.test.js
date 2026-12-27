@@ -1,3 +1,4 @@
+const domService = require('./dom');
 const {
   createProject,
   runCommand,
@@ -75,6 +76,11 @@ describe('Feed Service', () => {
     };
   }
 
+  function getEntryTitles(feed){
+    const $ = domService.parseHTMLString(feed);
+    return $('entry > title').toArray().map(element => $.html(element));
+  }
+
   async function buildBlog(files){
     mockCurrentDate('2024-03-05T12:00:00.000Z');
     const directory = createProject(files);
@@ -102,5 +108,49 @@ describe('Feed Service', () => {
   it('should not write a feed if url is not set', async () => {
     const directory = await buildBlog(buildBlogFiles('module.exports = {};'));
     expect(listProjectFiles(directory).filter(path => path.endsWith('feed.atom'))).toEqual([]);
+  });
+
+  it('should leave a post without a date out of the feeds keeping it on the homepage and in posts.json', async () => {
+    const files = buildBlogFiles();
+    const directory = await buildBlog({ ...files, 'undated.md': 'title: Undated\n---' });
+    const feeds = ['triven/feed.atom', 'triven/l/en-US/feed.atom'].map(path => readProjectFile(directory, path));
+    const titles = JSON.parse(readProjectFile(directory, 'triven/posts.json')).map(post => post.title);
+    feeds.forEach(feed => expect(feed).not.toContain('Undated'));
+    feeds.forEach(feed => expect(feed).not.toContain('undefined'));
+    expect(readProjectFile(directory, 'triven/index.html')).toContain('<a href="undated">Undated</a>');
+    expect(titles).toContain('Undated');
+  });
+
+  it('should fill the feed with the 10 newest posts that have a date', async () => {
+    const posts = Array.from({ length: 12 }, (item, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      return [
+        [`${number}-dated.md`, `title: Dated ${number}\ndate: 2022-01-${number}\n---`],
+        [`${number}-undated.md`, `title: Undated ${number}\n---`]
+      ];
+    }).flat();
+    const config = 'module.exports = { url: \'https://myblog.com\' };';
+    const directory = await buildBlog({ 'triven.config.js': config, ...Object.fromEntries(posts) });
+    const feed = readProjectFile(directory, 'triven/feed.atom');
+    expect(getEntryTitles(feed)).toEqual([
+      '<title>Dated 12</title>',
+      '<title>Dated 11</title>',
+      '<title>Dated 10</title>',
+      '<title>Dated 09</title>',
+      '<title>Dated 08</title>',
+      '<title>Dated 07</title>',
+      '<title>Dated 06</title>',
+      '<title>Dated 05</title>',
+      '<title>Dated 04</title>',
+      '<title>Dated 03</title>'
+    ]);
+  });
+
+  it('should write a feed without entries if no post has a date', async () => {
+    const directory = await buildBlog({
+      'triven.config.js': 'module.exports = { url: \'https://myblog.com\', title: \'My Blog\' };',
+      'undated.md': 'title: Undated\n---'
+    });
+    expect(readProjectFile(directory, 'triven/feed.atom')).toEqual(buildFeed('en-US', 'https://myblog.com', []));
   });
 });

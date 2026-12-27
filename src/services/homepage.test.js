@@ -29,8 +29,9 @@ describe('Homepage Service', () => {
     return { directory, readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
-  function getTitles(html){
-    return Array.from(html.matchAll(/<h2 class="tn-post-title"><a [^>]*>([^<]*)<\/a>/g), match => match[1]);
+  function getPostTitles(html){
+    const $ = domService.parseHTMLString(html);
+    return $('.tn-post-title').toArray().map(element => $.html(element));
   }
 
   function getIntroductions(html){
@@ -129,7 +130,7 @@ describe('Homepage Service', () => {
       'new-year.md': readMock('new-year.md'),
       'unlisted.md': readMock('unlisted.md')
     });
-    expect(getTitles(readHtmlPage('/'))).toEqual(['New year!']);
+    expect(getPostTitles(readHtmlPage('/'))).toEqual(['<h2 class="tn-post-title"><a href="new-year">New year!</a></h2>']);
   });
 
   it('should link an external post to its own url opening in a new tab', async () => {
@@ -147,9 +148,12 @@ describe('Homepage Service', () => {
     });
     const secondPage = readHtmlPage('/p/2');
     expect(listProjectFiles(`${directory}/triven/p`)).toEqual(['2/index.html', '3/index.html']);
-    expect(getTitles(readHtmlPage('/')).length).toEqual(10);
-    expect(getTitles(secondPage).length).toEqual(10);
-    expect(getTitles(readHtmlPage('/p/3'))).toEqual(['Post 02', 'Post 01']);
+    expect(getPostTitles(readHtmlPage('/')).length).toEqual(10);
+    expect(getPostTitles(secondPage).length).toEqual(10);
+    expect(getPostTitles(readHtmlPage('/p/3'))).toEqual([
+      '<h2 class="tn-post-title"><a href="../../post-02">Post 02</a></h2>',
+      '<h2 class="tn-post-title"><a href="../../post-01">Post 01</a></h2>'
+    ]);
     expect(getPaginationLinks(readHtmlPage('/'))).toEqual(['<a href="p/2" class="tn-older-link">Older</a>']);
     expect(getPaginationLinks(secondPage)).toEqual([
       '<a href="../../" class="tn-newer-link">Newer</a>',
@@ -172,11 +176,16 @@ describe('Homepage Service', () => {
       ...buildPosts('English', 12, 'en-US'),
       ...buildPosts('Portuguese', 11, 'pt-BR')
     });
-    expect(getTitles(readHtmlPage('/')).length).toEqual(10);
-    expect(getTitles(readHtmlPage('/p/3')).length).toEqual(3);
+    expect(getPostTitles(readHtmlPage('/')).length).toEqual(10);
+    expect(getPostTitles(readHtmlPage('/p/3')).length).toEqual(3);
     expect(readHtmlPage('/l/pt-BR')).toContain('<html lang="pt-BR">');
-    expect(getTitles(readHtmlPage('/l/en-US/p/2'))).toEqual(['English 02', 'English 01']);
-    expect(getTitles(readHtmlPage('/l/pt-BR/p/2'))).toEqual(['Portuguese 01']);
+    expect(getPostTitles(readHtmlPage('/l/en-US/p/2'))).toEqual([
+      '<h2 class="tn-post-title"><a href="../../../../english-02">English 02</a></h2>',
+      '<h2 class="tn-post-title"><a href="../../../../english-01">English 01</a></h2>'
+    ]);
+    expect(getPostTitles(readHtmlPage('/l/pt-BR/p/2'))).toEqual([
+      '<h2 class="tn-post-title"><a href="../../../../portuguese-01">Portuguese 01</a></h2>'
+    ]);
     expect(getPaginationLinks(readHtmlPage('/l/pt-BR'))).toEqual(['<a href="p/2" class="tn-older-link">Older</a>']);
     expect(getPaginationLinks(readHtmlPage('/l/pt-BR/p/2'))).toEqual(['<a href="../../" class="tn-newer-link">Newer</a>']);
     expect(readHtmlPage('/l/pt-BR')).toContain('<a href="../../portuguese-11">Portuguese 11</a>');
@@ -192,5 +201,32 @@ describe('Homepage Service', () => {
     expect(readHtmlPage('/')).toContain(marked);
     expect(readHtmlPage('/')).not.toContain('lang="en-US"><header');
     expect(readHtmlPage('/l/pt-BR')).not.toContain(marked);
+  });
+
+  it('should list the posts without a date after all the posts with a date across pages', async () => {
+    const posts = Array.from({ length: 6 }, (item, index) => {
+      const number = index + 1;
+      return [
+        [`${number}-dated.md`, buildPost({ title: `Dated ${number}`, date: `2022-01-0${number}` })],
+        [`${number}-undated.md`, buildPost({ title: `Undated ${number}` })]
+      ];
+    }).flat();
+    const { readHtmlPage } = await buildBlog(Object.fromEntries(posts));
+    expect(getPostTitles(readHtmlPage('/'))).toEqual([
+      '<h2 class="tn-post-title"><a href="6-dated">Dated 6</a></h2>',
+      '<h2 class="tn-post-title"><a href="5-dated">Dated 5</a></h2>',
+      '<h2 class="tn-post-title"><a href="4-dated">Dated 4</a></h2>',
+      '<h2 class="tn-post-title"><a href="3-dated">Dated 3</a></h2>',
+      '<h2 class="tn-post-title"><a href="2-dated">Dated 2</a></h2>',
+      '<h2 class="tn-post-title"><a href="1-dated">Dated 1</a></h2>',
+      '<h2 class="tn-post-title"><a href="1-undated">Undated 1</a></h2>',
+      '<h2 class="tn-post-title"><a href="2-undated">Undated 2</a></h2>',
+      '<h2 class="tn-post-title"><a href="3-undated">Undated 3</a></h2>',
+      '<h2 class="tn-post-title"><a href="4-undated">Undated 4</a></h2>'
+    ]);
+    expect(getPostTitles(readHtmlPage('/p/2'))).toEqual([
+      '<h2 class="tn-post-title"><a href="../../5-undated">Undated 5</a></h2>',
+      '<h2 class="tn-post-title"><a href="../../6-undated">Undated 6</a></h2>'
+    ]);
   });
 });

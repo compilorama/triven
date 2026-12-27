@@ -1,4 +1,5 @@
 const LANGUAGES = require('../constants/languages.json');
+const configService = require('./config');
 const domService = require('./dom');
 const translationService = require('./translation');
 
@@ -9,9 +10,7 @@ _public.build = (languages, options = {}) => {
     <div class="tn-settings">
       <div class="tn-settings-content">
         ${handleLanguageMenu(languages, options)}
-        <div class="tn-settings-rss-feed">
-          ${handleRSSFeed(languages, options)}
-        </div>
+        ${handleRSSFeed(languages, options)}
       </div>
     </div>
   `);
@@ -38,9 +37,17 @@ function buildLanguageTriggerLabel(selectedLanguage, multiLanguageLabel){
   return selectedLanguage ? buildLanguageLabel(selectedLanguage) : multiLanguageLabel;
 }
 
-function handleRSSFeed(languages, { selectedLanguage, hrefPrefix }){
+// the feeds are only written if the url of the blog is set
+function handleRSSFeed(languages, options){
+  return configService.get().url ? buildRSSFeed(languages, options) : '';
+}
+
+function buildRSSFeed(languages, { selectedLanguage, hrefPrefix }){
   const translations = translationService.get(selectedLanguage);
-  return isMultiLanguage(languages) ? buildRSSFeedLinkList(languages, { hrefPrefix, translations }) : buildRSSFeedLink(hrefPrefix, translations);
+  const links = isMultiLanguage(languages) ?
+    buildRSSFeedLinkList(languages, { hrefPrefix, translations }) :
+    buildRSSFeedLink(hrefPrefix, translations);
+  return `<div class="tn-settings-rss-feed">${links}</div>`;
 }
 
 function buildRSSFeedLink(hrefPrefix = './', translations){
