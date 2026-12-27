@@ -103,4 +103,39 @@ describe('Feed Service', () => {
     const directory = await buildBlog(buildBlogFiles('module.exports = {};'));
     expect(listProjectFiles(directory).filter(path => path.endsWith('feed.atom'))).toEqual([]);
   });
+
+
+  it('should leave a post without a date out of the feeds keeping it on the homepage and in posts.json', async () => {
+    const files = buildBlogFiles();
+    const directory = await buildBlog({ ...files, 'undated.md': 'title: Undated\n---' });
+    const feeds = ['triven/feed.atom', 'triven/l/en-US/feed.atom'].map(path => readProjectFile(directory, path));
+    const titles = JSON.parse(readProjectFile(directory, 'triven/posts.json')).map(post => post.title);
+    feeds.forEach(feed => expect(feed).not.toContain('Undated'));
+    feeds.forEach(feed => expect(feed).not.toContain('undefined'));
+    expect(readProjectFile(directory, 'triven/index.html')).toContain('>Undated</a>');
+    expect(titles).toContain('Undated');
+  });
+
+  it('should fill the feed with the 10 newest posts that have a date', async () => {
+    const posts = Array.from({ length: 12 }, (item, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      return [
+        [`${number}-dated.md`, `title: Dated ${number}\ndate: 2022-01-${number}\n---`],
+        [`${number}-undated.md`, `title: Undated ${number}\n---`]
+      ];
+    }).flat();
+    const config = 'module.exports = { url: \'https://myblog.com\' };';
+    const directory = await buildBlog({ 'triven.config.js': config, ...Object.fromEntries(posts) });
+    const feed = readProjectFile(directory, 'triven/feed.atom');
+    const titles = Array.from(feed.matchAll(/<entry>\s*<id>[^<]*<\/id>\s*<title>([^<]*)<\/title>/g), match => match[1]);
+    expect(titles).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(number => `Dated ${String(number).padStart(2, '0')}`));
+  });
+
+  it('should write a feed without entries if no post has a date', async () => {
+    const directory = await buildBlog({
+      'triven.config.js': 'module.exports = { url: \'https://myblog.com\', title: \'My Blog\' };',
+      'undated.md': 'title: Undated\n---'
+    });
+    expect(readProjectFile(directory, 'triven/feed.atom')).toEqual(buildFeed('en-US', 'https://myblog.com', []));
+  });
 });

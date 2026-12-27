@@ -189,4 +189,21 @@ describe('Homepage Service', () => {
     expect(readHomepage()).not.toContain('lang="en-US"><header');
     expect(readHomepage('l/pt-BR/')).not.toContain(marked);
   });
+
+
+  it('should list the posts without a date after all the posts with a date across pages', async () => {
+    const posts = Array.from({ length: 8 }, (item, index) => {
+      const number = index + 1;
+      return [
+        [`${number}-dated.md`, buildPost({ title: `Dated ${number}`, date: `202${number % 3}-0${number}-01` })],
+        [`${number}-undated.md`, buildPost({ title: `Undated ${number}` })]
+      ];
+    }).flat();
+    const { readHomepage } = await buildBlog(Object.fromEntries(posts));
+    const titles = [...getTitles(readHomepage()), ...getTitles(readHomepage('p/2/'))];
+    expect(titles).toEqual([
+      ...[8, 5, 2, 7, 4, 1, 6, 3].map(number => `Dated ${number}`),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map(number => `Undated ${number}`)
+    ]);
+  });
 });

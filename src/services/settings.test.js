@@ -1,6 +1,6 @@
 const domService = require('./dom');
 const settingsService = require('./settings');
-const { createProject, runCommand, readProjectFile, readMock } = require('./testing');
+const { mockTrivenConfig, createProject, runCommand, readProjectFile, readMock } = require('./testing');
 
 describe('Settings Service', () => {
   async function buildBlog(files){
@@ -41,7 +41,12 @@ describe('Settings Service', () => {
     console.log = jest.fn();
   });
 
-  it('should show a RSS Feed link by default', () => {
+  afterEach(() => {
+    mockTrivenConfig({});
+  });
+
+  it('should show a RSS Feed link by default if url is set', () => {
+    mockTrivenConfig({ url: 'https://myblog.com' });
     expect(settingsService.build()).toEqual(domService.minifyHTML(`
       <div class="tn-settings">
         <div class="tn-settings-content">
@@ -91,5 +96,18 @@ describe('Settings Service', () => {
     );
     expect(readHomepage()).toContain(`<div class="tn-settings-rss-feed">${mainLinks}</div>`);
     expect(readHomepage('l/en-US/')).toContain(`<div class="tn-settings-rss-feed">${englishLinks}</div>`);
+  });
+
+
+  it('should show no feed links in a blog without url with one language', async () => {
+    const readHomepage = await buildBlog({ 'triven.config.js': 'module.exports = {};', 'portuguese.md': '' });
+    expect(readHomepage()).not.toContain('feed.atom');
+  });
+
+  it('should show no feed links but keep the language menu in a blog without url with more languages', async () => {
+    const readHomepage = await buildBlog({ 'triven.config.js': 'module.exports = {};' });
+    const pages = [readHomepage(), readHomepage('l/pt-BR/')];
+    pages.forEach(page => expect(page).not.toContain('feed.atom'));
+    pages.forEach(page => expect(page).toContain('<nav class="tn-settings-language">'));
   });
 });

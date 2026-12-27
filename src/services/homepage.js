@@ -18,8 +18,14 @@ function identifyPostLanguages(postSummaries){
   return listService.rejectRepeatedValues(postSummaries.map(summary => summary.lang));
 }
 
+// posts without a date come after all the posts with a date
 function orderByDateDesc(postSummaries){
-  return [...postSummaries].sort((a, b) => a.date > b.date ? -1 : 1);
+  const datedSummaries = filterDatedSummaries(postSummaries).sort((a, b) => a.date > b.date ? -1 : 1);
+  return [...datedSummaries, ...postSummaries.filter(summary => !summary.date)];
+}
+
+function filterDatedSummaries(postSummaries){
+  return postSummaries.filter(summary => summary.date);
 }
 
 function removeUnlistedPosts(postSummaries){
@@ -55,7 +61,13 @@ function buildHomepages(postSummaries, outputDirectory, { lang, availableLanguag
     });
     fileService.write(buildFilepath(outputDirectory, pageNumber), html);
   });
-  feedService.build(postSummaryPages[0], lang);
+  feedService.build(selectFeedSummaries(postSummaries), lang);
+}
+
+// Atom requires a date in every entry
+function selectFeedSummaries(postSummaries){
+  const [feedSummaries] = listService.divideByNumberOfItems(filterDatedSummaries(postSummaries));
+  return feedSummaries;
 }
 
 function buildFilepath(outputDirectory, pageNumber){
