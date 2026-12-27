@@ -36,13 +36,19 @@ function getConfig(){
 }
 
 function requireConfigFile(){
-  let config;
+  const filepath = `${process.cwd()}/triven.config`;
   try {
-    config = parseCustomConfig(fileService.require(`${process.cwd()}/triven.config`));
-  } catch(e) {
-    console.log('Config file not found. Using default config.');
+    return parseCustomConfig(fileService.require(filepath) || {});
+  } catch(err) {
+    return handleConfigFileError(err, filepath);
   }
-  return config ? config : buildDefaultConfig();
+}
+
+// the default options are only used if there is no config file: its errors are not hidden
+function handleConfigFileError(err, filepath){
+  if(fileService.isModule(filepath)) throw err;
+  console.log('Config file not found. Using default config.');
+  return buildDefaultConfig();
 }
 
 function parseCustomConfig(customConfig){

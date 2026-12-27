@@ -1,5 +1,6 @@
 const { fileService } = require('./file');
 const configService = require('./config');
+const pkg = require('../../package.json');
 const { createProject, runCommand, readProjectFile, listProjectFiles } = require('./testing');
 
 describe('Config Service', () => {
@@ -24,7 +25,7 @@ describe('Config Service', () => {
     configService.flush();
   });
 
-  it('should get default config if some error is thrown on config file read', () => {
+  it('should get default config if the config file does not exist', () => {
     fileService.require = jest.fn(() => {
       throw 'File not found';
     });
@@ -84,5 +85,46 @@ describe('Config Service', () => {
     expect(read('triven/index.html')).toContain('<html lang="pt-BR">');
     expect(read('triven/default/index.html')).toContain('<html lang="pt-BR">');
     expect(read('triven/own/index.html')).toContain('<html lang="es-ES">');
+  });
+
+
+  async function buildBrokenBlog(config){
+    const directory = createProject({ 'triven.config.js': config });
+    const { output, exitCode } = await runCommand(directory, ['build']);
+    return { directory, output: output.join('\n'), exitCode };
+  }
+
+  it('should fail writing no files if the config file has a syntax error', async () => {
+    const { directory, output, exitCode } = await buildBrokenBlog('module.exports = { title: \'My Blog\' ;');
+    expect(output).toContain('SyntaxError');
+    expect(output).not.toContain('Config file not found');
+    expect(output).not.toContain('Files successfully built!');
+    expect(listProjectFiles(directory)).toEqual(['triven.config.js']);
+    expect(exitCode).toEqual(1);
+  });
+
+  it('should fail writing no files if the config file throws an error', async () => {
+    const { directory, output, exitCode } = await buildBrokenBlog('throw new Error(\'Broken on purpose\');');
+    expect(output).toContain('Error: Broken on purpose');
+    expect(output).not.toContain('Config file not found');
+    expect(output).not.toContain('Files successfully built!');
+    expect(listProjectFiles(directory)).toEqual(['triven.config.js']);
+    expect(exitCode).toEqual(1);
+  });
+
+  it('should fail if the config file requires a module that does not exist', async () => {
+    const { directory, output, exitCode } = await buildBrokenBlog('require(\'some-missing-module\');');
+    expect(output).toContain('Cannot find module \'some-missing-module\'');
+    expect(output).not.toContain('Config file not found');
+    expect(output).not.toContain('Files successfully built!');
+    expect(listProjectFiles(directory)).toEqual(['triven.config.js']);
+    expect(exitCode).toEqual(1);
+  });
+
+  it('should show the version in a project whose config file has an error', async () => {
+    const directory = createProject({ 'triven.config.js': 'throw new Error(\'Broken on purpose\');' });
+    const { output, exitCode } = await runCommand(directory, ['--version']);
+    expect(output).toEqual([`v${pkg.version}`]);
+    expect(exitCode).toEqual(undefined);
   });
 });
