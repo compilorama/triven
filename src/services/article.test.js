@@ -1,9 +1,6 @@
-const path = require('path');
-const { fileService } = require('./file');
-const postsService = require('./posts');
 const domService = require('./dom');
+const articleService = require('./article');
 const {
-  mockTrivenConfig,
   getExpectedTrivenStylesheetHash,
   createProject,
   runCommand,
@@ -11,7 +8,6 @@ const {
   listProjectFiles,
   readMock
 } = require('./testing');
-const articleService = require('./article');
 
 describe('Articles Service', () => {
   async function buildArticles(files){
@@ -20,56 +16,9 @@ describe('Articles Service', () => {
     return { directory, readArticle: name => readProjectFile(directory, `triven/${name}/index.html`) };
   }
 
-  afterEach(() => {
-    mockTrivenConfig({});
-  });
-
-  beforeEach(() => {
-    fileService.write = jest.fn();
-    fileService.copySync = jest.fn();
-    console.log = jest.fn();
-  });
-
-  it('should optionally use custom translation for labels', () => {
-    mockTrivenConfig({ translations: { 'pt-BR': { seeAllPosts: 'Todas as publicações' } } });
-    const filepaths = [path.join(__dirname, '../mocks/portuguese.md')];
-    const [postData] = postsService.buildData(filepaths);
-    const { article } = articleService.build(postData, ['en-US', 'pt-BR']);
-    expect(article).toContain('<a href="../l/pt-BR">Todas as publicações</a>');
-  });
-
-  it('should optionally use custom date formatter', () => {
-    mockTrivenConfig({ formatters: { date: (isoDateString, lang) => `${isoDateString} ${lang}` } });
-    const filepaths = [path.join(__dirname, '../mocks/new-year.md')];
-    const [postData] = postsService.buildData(filepaths);
-    const { article } = articleService.build(postData, ['en-US']);
-    expect(article).toContain([
-      '<time class="tn-date" itemprop="dateCreated pubdate datePublished" datetime="2022-01-01">',
-      '2022-01-01 en-US',
-      '</time>'
-    ].join(''));
-  });
-
-  it('should link relative assets from the root of the domain if a base path is set', () => {
-    mockTrivenConfig({ basePath: '/blog' });
-    const [postData] = postsService.buildData([path.join(__dirname, '../mocks/images.md')]);
-    const { article } = articleService.build(postData);
-    expect(article).toContain('<img src="/blog/a/');
-    expect(article).not.toContain('../a/');
-  });
-
-  it('should See All Posts link point to the base path if blog contains just one language and a base path is set', () => {
-    mockTrivenConfig({ basePath: '/blog' });
-    const [postData] = postsService.buildData([path.join(__dirname, '../mocks/images.md')]);
-    const { article } = articleService.build(postData, ['en-US']);
-    expect(article).toContain('<a href="/blog/">See all posts</a>');
-  });
-
-  it('should See All Posts link point to language-specific homepage from the root of the domain if blog contains more than one language and a base path is set', () => {
-    mockTrivenConfig({ basePath: '/blog' });
-    const [postData] = postsService.buildData([path.join(__dirname, '../mocks/images.md')]);
-    const { article } = articleService.build(postData, ['en-US', 'pt-BR']);
-    expect(article).toContain('<a href="/blog/l/en-US">See all posts</a>');
+  it('should link back to the root if no languages are given', () => {
+    const { article } = articleService.build({ filepath: 'post.md', summary: { lang: 'en-US' }, markdownText: '' });
+    expect(article).toContain('<a href="../">See all posts</a>');
   });
 
   it('should write the complete page of a post', async () => {

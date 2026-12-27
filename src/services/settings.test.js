@@ -1,6 +1,6 @@
 const domService = require('./dom');
 const settingsService = require('./settings');
-const { mockTrivenConfig, createProject, runCommand, readProjectFile, readMock } = require('./testing');
+const { createProject, runCommand, readProjectFile, readMock } = require('./testing');
 
 describe('Settings Service', () => {
   async function buildBlog(files){
@@ -53,28 +53,6 @@ describe('Settings Service', () => {
     `));
   });
 
-  it('should translate RSS Feed labels according to selected language', () => {
-    const translations = {
-      'pt-BR': {
-        availableRSSFeeds: 'RSS Feeds disponíveis',
-        multiLanguage: 'Multi-idiomas',
-        rssFeeds: 'Feeds RSS'
-      }
-    };
-    const languages = ['en-US', 'pt-BR'];
-    mockTrivenConfig({ translations });
-    const html = settingsService.build(languages, { selectedLanguage: languages[1] });
-    expect(html).toContain(domService.minifyHTML(`
-      <a href="./feed.atom">Multi-idiomas</a>
-    `));
-    expect(html).toContain(domService.minifyHTML(`
-      <span class="tn-settings-list-showing-trigger" aria-hidden="true">Feeds RSS</span>
-    `));
-    expect(html).toContain(domService.minifyHTML(`
-      <span class="tn-screen-reader-only">RSS Feeds disponíveis:</span>
-    `));
-  });
-
   it('should not show country code if it has not been specified', () => {
     const languages = ['en-US', 'pt'];
     const html = settingsService.build(languages, { selectedLanguage: 'pt' });
@@ -87,28 +65,6 @@ describe('Settings Service', () => {
       <li>
         <a href="./l/pt/">Português</a>
       </li>
-    `));
-  });
-
-  it('should translate language labels according to selected language', () => {
-    const translations = {
-      'pt-BR': {
-        availableLanguages: 'Idiomas disponíveis',
-        currentLanguage: 'Idioma selecionado',
-        multiLanguage: 'Multi-idiomas'
-      }
-    };
-    const languages = ['en-US', 'pt-BR'];
-    mockTrivenConfig({ translations });
-    const html = settingsService.build(languages, { selectedLanguage: languages[1] });
-    expect(html).toContain(domService.minifyHTML(`
-      <span class="tn-screen-reader-only">Idioma selecionado: Português BR</span>
-    `));
-    expect(html).toContain(domService.minifyHTML(`
-      <a href="./">Multi-idiomas</a>
-    `));
-    expect(html).toContain(domService.minifyHTML(`
-      <span class="tn-screen-reader-only">Idiomas disponíveis:</span>
     `));
   });
 

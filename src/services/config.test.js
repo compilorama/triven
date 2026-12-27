@@ -1,5 +1,6 @@
 const { fileService } = require('./file');
 const configService = require('./config');
+const { createProject, runCommand, readProjectFile, listProjectFiles } = require('./testing');
 
 describe('Config Service', () => {
   function stubRequire(config){
@@ -9,13 +10,10 @@ describe('Config Service', () => {
     fileService.require = jest.fn(filepath => files[filepath]);
   }
 
-  function buildCustomConfig(){
-    return {
-      title: 'My Title',
-      lang: 'pt-BR',
-      sourceDirectory: './src',
-      outputDirectory: './blog'
-    };
+  async function buildBlog(files){
+    const directory = createProject(files);
+    const { output } = await runCommand(directory, ['build']);
+    return { directory, output, readFile: filepath => readProjectFile(directory, filepath) };
   }
 
   beforeEach(() => {
@@ -24,17 +22,6 @@ describe('Config Service', () => {
 
   afterEach(() => {
     configService.flush();
-  });
-
-  it('should get default config if no config file has been found', () => {
-    stubRequire();
-    expect(configService.get()).toEqual({
-      title: 'Triven',
-      lang: 'en-US',
-      sourceDirectory: process.cwd(),
-      outputDirectory: `${process.cwd()}/triven`,
-      homepagePostIntroType: 'excerpt'
-    });
   });
 
   it('should get default config if some error is thrown on config file read', () => {
@@ -52,32 +39,49 @@ describe('Config Service', () => {
     });
   });
 
-  it('should get custom config', () => {
-    stubRequire(buildCustomConfig());
-    expect(configService.get()).toEqual({
-      title: 'My Title',
-      lang: 'pt-BR',
-      sourceDirectory: `${process.cwd()}/src`,
-      outputDirectory: `${process.cwd()}/blog`,
-      homepagePostIntroType: 'excerpt'
-    });
-  });
-
-  it('should fallback to default directories if custom config has no source and output directories set', () => {
-    stubRequire('');
-    expect(configService.get()).toEqual({
-      title: 'Triven',
-      lang: 'en-US',
-      sourceDirectory: process.cwd(),
-      outputDirectory: `${process.cwd()}/triven`,
-      homepagePostIntroType: 'excerpt'
-    });
-  });
-
   it('should read config file only once', () => {
     stubRequire();
     configService.get();
     configService.get();
     expect(fileService.require).toHaveBeenCalledTimes(1);
+  });
+
+  it('should build with the default options telling it if there is no config file', async () => {
+    const { output, readFile } = await buildBlog({ 'post.md': 'title: Post' });
+    const homepage = readFile('triven/index.html');
+    expect(output).toContain('Config file not found. Using default config.');
+    expect(homepage).toContain('<html lang="en-US">');
+    expect(homepage).toContain('<title>Triven</title>');
+  });
+
+  it('should read posts from a custom source directory and write the blog to a custom output directory', async () => {
+    const { directory, readFile } = await buildBlog({
+      'triven.config.js': 'module.exports = { sourceDirectory: \'./posts\', outputDirectory: \'./blog\' };',
+      'posts/inside.md': 'title: Inside',
+      'outside.md': 'title: Outside'
+    });
+    expect(JSON.parse(readFile('blog/posts.json')).map(post => post.title)).toEqual(['Inside']);
+    expect(listProjectFiles(directory)).toContain('blog/inside/index.html');
+    expect(listProjectFiles(directory).filter(path => path.startsWith('triven/'))).toEqual([]);
+  });
+
+  it('should use a custom title on the homepage and on the feed', async () => {
+    const { readFile } = await buildBlog({
+      'triven.config.js': 'module.exports = { title: \'My Title\', url: \'https://myblog.com\' };',
+      'post.md': 'title: Post\ndate: 2022-01-01'
+    });
+    expect(readFile('triven/index.html')).toContain('<title>My Title</title>');
+    expect(readFile('triven/feed.atom')).toContain('<title>My Title</title>');
+  });
+
+  it('should use a custom language on the homepage and on the posts that do not set their own', async () => {
+    const { readFile } = await buildBlog({
+      'triven.config.js': 'module.exports = { lang: \'pt-BR\' };',
+      'default.md': 'title: Default',
+      'own.md': 'title: Own\nlang: es-ES'
+    });
+    expect(readFile('triven/index.html')).toContain('<html lang="pt-BR">');
+    expect(readFile('triven/default/index.html')).toContain('<html lang="pt-BR">');
+    expect(readFile('triven/own/index.html')).toContain('<html lang="es-ES">');
   });
 });
