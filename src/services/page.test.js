@@ -7,10 +7,9 @@ const { mockTrivenConfig, getExpectedTrivenStylesheetHash } = require('./testing
 
 describe('Page Service', () => {
   function buildPage(posts, { page, total, hrefPrefixes, lang, availableLanguages }, onBuild){
-    stylesService.buildBaseStyle('', () => {
-      const result = pageService.build(posts, { page, total, hrefPrefixes, lang, availableLanguages });
-      onBuild(result);
-    });
+    stylesService.buildBaseStyle('');
+    const result = pageService.build(posts, { page, total, hrefPrefixes, lang, availableLanguages });
+    onBuild(result);
   }
 
   afterEach(() => {

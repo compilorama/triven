@@ -12,40 +12,38 @@ const templateService = require('./template');
 
 const _public = {};
 
-_public.init = (onComplete, { silent } = {}) => {
-  const { sourceDirectory, outputDirectory } = configService.get();
-  stylesService.buildBaseStyle(outputDirectory, () => {
-    if(!silent) console.log('Building files...');
-    identifyMarkdownFilepaths(sourceDirectory, filepaths => {
-      handleMarkdownFiles(filepaths, sourceDirectory, outputDirectory, onComplete);
-    });
-  });
+// resolves when the build ends, whether it succeeds or fails
+_public.init = async () => {
+  const buildFailures = await buildBlog().then(() => [], err => [err]);
+  const writeFailures = await fileService.settleWrites();
+  handleCompletion([...new Set([...writeFailures, ...buildFailures])]);
 };
 
-function identifyMarkdownFilepaths(sourceDirectory, onSuccess){
-  fileService.collect(`${sourceDirectory}/**/*.md`, filepaths => {
-    onSuccess(removePathContaingNodeModules(filepaths));
+async function buildBlog(){
+  const { sourceDirectory, outputDirectory } = configService.get();
+  stylesService.buildBaseStyle(outputDirectory);
+  console.log('Building files...');
+  const filepaths = await identifyMarkdownFilepaths(sourceDirectory);
+  const postFilepaths = filepaths.length ? filepaths : await createDemoPost(sourceDirectory);
+  convertMarkdownFilesToHTML(postFilepaths, outputDirectory);
+}
+
+async function identifyMarkdownFilepaths(sourceDirectory){
+  const filepaths = await new Promise((resolve, reject) => {
+    fileService.collect(`${sourceDirectory}/**/*.md`, resolve, reject);
   });
+  return removePathContaingNodeModules(filepaths);
 }
 
 function removePathContaingNodeModules(filepaths){
   return filepaths.filter(filepath => !filepath.includes('node_modules'));
 }
 
-function handleMarkdownFiles(filepaths, sourceDirectory, outputDirectory, onComplete){
-  if(filepaths && filepaths.length) {
-    return convertMarkdownFilesToHTML(filepaths, outputDirectory, onComplete);
-  }
-  return createDemoPost(sourceDirectory, outputDirectory, onComplete);
-}
-
-function convertMarkdownFilesToHTML(filepaths, outputDirectory, onComplete){
-  const summaries = [];
+function convertMarkdownFilesToHTML(filepaths, outputDirectory){
   const { posts, languages } = buildPostsData(filepaths);
-  posts.forEach(post => buildArticle(post, outputDirectory, languages, summary => summaries.push(summary)));
+  const summaries = posts.map(post => buildArticle(post, outputDirectory, languages));
   homepageService.build(summaries, outputDirectory);
   fileService.write(`${outputDirectory}/posts.json`, JSON.stringify(summaries));
-  handleCompletion(onComplete);
 }
 
 function buildPostsData(filepaths){
@@ -58,11 +56,11 @@ function identifyPostLanguages(postSummaries){
   return listService.rejectRepeatedValues(postSummaries.map(summary => summary.lang));
 }
 
-function buildArticle(data, outputDirectory, languages, onComplete){
+function buildArticle(data, outputDirectory, languages){
   const { summary, article, filepath } = articleService.build(data, languages);
   const filename = buildArticleFilename(outputDirectory, filepath);
   if(!summary.external) fileService.write(filename, domService.minifyHTML(article));
-  onComplete(summary);
+  return summary;
 }
 
 function buildArticleFilename(outputDirectory, filepath){
@@ -70,17 +68,22 @@ function buildArticleFilename(outputDirectory, filepath){
   return path.join(outputDirectory, `./${filename}/index.html`);
 }
 
-function createDemoPost(sourceDirectory, outputDirectory, onComplete){
+async function createDemoPost(sourceDirectory){
   const template = templateService.getDemoPostTemplate();
   const filename = path.join(sourceDirectory, 'introducing-triven.md');
   const data = template.replace('{date}', dateService.buildTodayISODate());
-  const onWriteSuccess = () => _public.init(onComplete, { silent: true });
-  fileService.write(filename, data, onWriteSuccess);
+  await fileService.write(filename, data);
+  return [filename];
 }
 
-function handleCompletion(onComplete){
+function handleCompletion(failures){
+  if(failures.length) return handleFailures(failures);
   console.log('Files successfully built!');
-  onComplete && onComplete();
+}
+
+function handleFailures(failures){
+  failures.forEach(failure => console.log(failure));
+  process.exitCode = 1;
 }
 
 module.exports = _public;

@@ -8,7 +8,8 @@ describe('Template Service', () => {
   const ASSETS_DIRNAME = 'a';
 
   function mount(act){
-    stylesService.buildBaseStyle('', act);
+    stylesService.buildBaseStyle('');
+    act();
   }
 
   beforeEach(() => {

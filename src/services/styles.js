@@ -10,15 +10,12 @@ const _public = {};
 
 let baseFilename;
 
-_public.buildBaseStyle = (outputDirectory, onComplete) => {
+_public.buildBaseStyle = outputDirectory => {
   const cssVars = fileService.readSync(path.join(__dirname, '../styles/vars.css'));
   const hljsStyles = fileService.readSync(path.join(__dirname, '../styles/hljs.css'));
   const styles = fileService.readSync(path.join(__dirname, '../styles/base.styl'));
-  stylus(styles).render((err, css) => {
-    const data = minifyService.minifyCSS([cssVars, hljsStyles, css].join('\n'));
-    fileService.write(`${outputDirectory}/${buildBaseFilename(data)}`, data);
-    onComplete && onComplete();
-  });
+  const data = minifyService.minifyCSS([cssVars, hljsStyles, stylus(styles).render()].join('\n'));
+  fileService.write(`${outputDirectory}/${buildBaseFilename(data)}`, data);
 };
 
 _public.includeBaseStylesheet = (htmlString, { hrefPrefix = '' } = {}) => {

@@ -171,6 +171,7 @@ dist/
 # Temporary folders
 tmp/
 temp/
+tests-temp/
 
 ### SublimeText ###
 # Cache files for Sublime Text

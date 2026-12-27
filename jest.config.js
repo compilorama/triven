@@ -4,6 +4,7 @@ module.exports = {
     '!src/mocks/sample.js'
   ],
   coverageReporters: ['html', 'text-summary'],
+  watchPathIgnorePatterns: ['<rootDir>/tests-temp/'],
   coverageThreshold: {
     global: {
       statements: 100,

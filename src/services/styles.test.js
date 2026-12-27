@@ -11,13 +11,11 @@ describe('Styles Service', () => {
     fileService.write = jest.fn();
   });
 
-  it('should compile and copy base styles to the output directory', done => {
+  it('should compile and copy base styles to the output directory', () => {
     const outputDirectory = 'some/output/dir';
-    stylesService.buildBaseStyle(outputDirectory, () => {
-      const expectedFilepath = `${outputDirectory}/a/triven-${getExpectedTrivenStylesheetHash()}.css`;
-      expect(fileService.write).toHaveBeenCalledWith(expectedFilepath, expect.any(String));
-      done();
-    });
+    stylesService.buildBaseStyle(outputDirectory);
+    const expectedFilepath = `${outputDirectory}/a/triven-${getExpectedTrivenStylesheetHash()}.css`;
+    expect(fileService.write).toHaveBeenCalledWith(expectedFilepath, expect.any(String));
   });
 
   it('should add base stylesheet in a given html string', () => {
