@@ -11,7 +11,7 @@ describe('Settings Service', () => {
       ...files
     });
     await runCommand(directory, ['build']);
-    return (path = '') => readProjectFile(directory, `triven/${path}index.html`);
+    return { readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
   function buildList(trigger, title, hrefs, currentLanguage = ''){
@@ -69,7 +69,7 @@ describe('Settings Service', () => {
   });
 
   it('should show the language menu on the main homepage and on the homepages of each language', async () => {
-    const readHomepage = await buildBlog();
+    const { readHtmlPage } = await buildBlog();
     const mainMenu = buildList(
       'Multi-language', 'Available languages',
       ['', 'l/en-US/', 'l/pt-BR/'], buildCurrentLanguage('Multi-language')
@@ -78,18 +78,18 @@ describe('Settings Service', () => {
       'Português BR', 'Available languages',
       ['../../', '../../l/en-US/', '../../l/pt-BR/'], buildCurrentLanguage('Português BR')
     );
-    expect(readHomepage()).toContain(`<nav class="tn-settings-language">${mainMenu}</nav>`);
-    expect(readHomepage('l/pt-BR/')).toContain(`<nav class="tn-settings-language">${portugueseMenu}</nav>`);
+    expect(readHtmlPage('/')).toContain(`<nav class="tn-settings-language">${mainMenu}</nav>`);
+    expect(readHtmlPage('/l/pt-BR')).toContain(`<nav class="tn-settings-language">${portugueseMenu}</nav>`);
   });
 
   it('should show the feed links of each language in a blog with url', async () => {
-    const readHomepage = await buildBlog();
+    const { readHtmlPage } = await buildBlog();
     const mainLinks = buildList('RSS Feeds', 'Available RSS Feeds', ['feed.atom', 'l/en-US/feed.atom', 'l/pt-BR/feed.atom']);
     const englishLinks = buildList(
       'RSS Feeds', 'Available RSS Feeds',
       ['../../feed.atom', '../../l/en-US/feed.atom', '../../l/pt-BR/feed.atom']
     );
-    expect(readHomepage()).toContain(`<div class="tn-settings-rss-feed">${mainLinks}</div>`);
-    expect(readHomepage('l/en-US/')).toContain(`<div class="tn-settings-rss-feed">${englishLinks}</div>`);
+    expect(readHtmlPage('/')).toContain(`<div class="tn-settings-rss-feed">${mainLinks}</div>`);
+    expect(readHtmlPage('/l/en-US')).toContain(`<div class="tn-settings-rss-feed">${englishLinks}</div>`);
   });
 });
