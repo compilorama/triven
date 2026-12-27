@@ -1,6 +1,6 @@
 {
   "name": "@compilorama/triven",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "A markdown-based blog generator",
   "main": "src/index.js",
   "bin": {
