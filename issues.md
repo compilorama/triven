@@ -1,6 +1,6 @@
 # Issues
 
-Problems found while listing the [use cases](use-cases.md), to be fixed after the new integration tests are in place. All of them were reproduced by running `triven build` on version 1.9.0. Each fix should come with its own test and, when it defines public behavior, its own item in `use-cases.md`.
+Problems found while listing the [use cases](use-cases.md), to be fixed after the new integration tests are in place. All of them were reproduced by running `triven build` on version 1.9.0, except for problem 6, reproduced with the sorting function. Each fix should come with its own test and, when it defines public behavior, its own item in `use-cases.md`.
 
 ## 1. A post without metadata loses its first two characters
 
@@ -36,3 +36,10 @@ Problems found while listing the [use cases](use-cases.md), to be fixed after th
 - **Current behavior:** `l/pt-BR/index.html` is written with no posts, and the language appears in the language and feed menus.
 - **Expected behavior:** languages without listed posts have no homepage and do not appear in the menus. "See all posts" of the unlisted post links to the main homepage.
 - **Cause:** `build`, in `src/services/homepage.js`, identifies the languages before removing the unlisted posts.
+
+## 6. A post without a date breaks the order of the homepage
+
+- **How to reproduce:** build a blog with four posts, in this order of files: one from 2020, one without a date, one from 2023 and one from 2021.
+- **Current behavior:** the homepage lists them as 2020, without a date, 2023 and 2021.
+- **Expected behavior:** posts with a date are listed from the newest to the oldest, and posts without a date come after all of them.
+- **Cause:** `orderByDateDesc`, in `src/services/homepage.js`, compares a missing date with the others, which gives inconsistent results.

@@ -4,12 +4,12 @@
 
 Most tests of Triven check internal details, such as whether a module called `fileService.write` with some arguments. The public behavior is spread over many unit tests full of mocks, so refactoring breaks tests without breaking the library, and no test proves that a build works from end to end.
 
-While the public behavior was being listed, some defects were found: the build announces success before the files are written, exits with code 0 when a write fails, and has the five problems described in `issues.md`. Releases are also manual, unlike in Compy (`@compilorama/compy`), which uses semantic-release.
+While the public behavior was being listed, some defects were found: the build announces success before the files are written, exits with code 0 when a write fails, and has the six problems described in `issues.md`. Releases are also manual, unlike in Compy (`@compilorama/compy`), which uses semantic-release.
 
 This spec has three blocks, to be delivered in this order:
 
 - **A. Tests**: integration tests that run Triven as a user does, supported by a build that reports its end correctly.
-- **B. Issues**: the fix of the five problems in `issues.md`.
+- **B. Issues**: the fix of the six problems in `issues.md`.
 - **C. Releases**: semantic-release, following the setup of Compy.
 
 ## Expected behavior
@@ -46,8 +46,9 @@ This spec has three blocks, to be delivered in this order:
 3. **Feed links without a feed**: if `url` is not set, the homepages have no feed links, neither the single link nor the list of links by language.
 4. **Error in the config file**: if `triven.config.js` exists but fails to load, the build shows the original error, writes no files and exits with code 1. This includes syntax errors, errors thrown by the file and a missing module required by it. The default options are used only if the file does not exist.
 5. **Language with only unlisted posts**: only the languages of listed posts count to decide whether the blog has more than one language, which homepages and feeds by language are written, and which languages appear in the menus. "See all posts" of an unlisted post whose language has no homepage links to the main homepage, respecting `basePath`. The page of the unlisted post is still written.
+6. **Order of posts without a date**: on the homepages, posts with a date are always listed from the newest to the oldest, and posts without a date come after all of them.
 
-After the five fixes, `issues.md` is deleted.
+After the six fixes, `issues.md` is deleted.
 
 ### C. Releases
 
@@ -79,8 +80,8 @@ After the five fixes, `issues.md` is deleted.
 
 ### B. Issues
 
-- [ ] Each of the five problems has an integration test that fails before its fix and passes after it.
-- [ ] `use-cases.md` has items that describe the public behavior defined by the five fixes.
+- [ ] Each of the six problems has an integration test that fails before its fix and passes after it.
+- [ ] `use-cases.md` has items that describe the public behavior defined by the six fixes.
 - [ ] `issues.md` no longer exists in the repository.
 
 ### C. Releases
@@ -99,7 +100,7 @@ After the five fixes, `issues.md` is deleted.
 ## References
 
 - `use-cases.md`: public behavior to be covered by the integration tests.
-- `issues.md`: reproduction and cause of the five problems, until it is deleted by block B.
+- `issues.md`: reproduction and cause of the six problems, until it is deleted by block B.
 - `README.md`: public documentation of the options and metadata.
 - `src/index.js`: CLI entry.
 - `src/services/build.js`, `src/services/file.js`: build flow and access to the disk.
