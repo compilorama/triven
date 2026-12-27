@@ -135,7 +135,7 @@ You can prefix your Markdown articles with a header containing some metadata:
 | externalUrl | URL for a post published in an external website | None |
 | excerpt | An optional text representing the first paragraphs of your post | First 340 chars of your post |
 
-**Important:** Do not forget to separate your article from its metadata with three dashes.
+**Important:** Do not forget to separate your article from its metadata with three dashes. The dashes are optional only if the file has nothing but metadata, as a post published in an external website.
 
 #### Markdown Example
 

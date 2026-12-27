@@ -37,7 +37,7 @@ Internal details (which module writes a file, how a cache works) do not belong h
 - Fill title, language, description, keywords and social meta tags from the post metadata.
 - Use `Untitled` as title and the blog language if the post does not set them.
 - Omit the date if the post does not set it.
-- Keep the whole content of a post without metadata, that is, without a `---` divider line.
+- Keep the whole content of a post without a `---` divider line, unless all its lines are metadata.
 - Highlight code blocks by language, and treat unknown languages as plain text.
 - Set the social image, with an absolute URL, and its optional alternative text.
 - Link back to the homepage with "See all posts".
@@ -60,6 +60,7 @@ Internal details (which module writes a file, how a cache works) do not belong h
 ## Posts list
 
 - Write `posts.json` with the metadata and the excerpt of all posts.
+- Use the description as the excerpt of a post that has only metadata and no `---` divider line, or an empty excerpt if it has no description either.
 
 ## Multiple languages
 

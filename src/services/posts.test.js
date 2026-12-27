@@ -72,7 +72,6 @@ Brazil (Portuguese: Brasil; Brazilian Portuguese: [bɾaˈziw]), officially the F
     ]);
   });
 
-
   it('should keep the whole content of a post without metadata on its page and in its excerpt', async () => {
     const directory = createProject({
       'plain.md': 'Just text without metadata',
@@ -100,5 +99,55 @@ Brazil (Portuguese: Brasil; Brazilian Portuguese: [bɾaˈziw]), officially the F
     expect(homepage).toContain('>The pearl and the mussels</a>');
     expect(homepage).toContain('datetime="2020-06-28"');
     expect(homepage).toContain('<p>Some external article</p>');
+  });
+
+  it('should not use the metadata as excerpt of a post that has only metadata and no divider', async () => {
+    const directory = createProject({
+      'a.md': 'title: Bare\nexternalUrl: https://external.com/bare\n',
+      'b.md': 'title: Described\ndescription: The description.\nexternalUrl: https://external.com/described',
+      'c.md': 'title: Excerpted\ndescription: The description.\nexcerpt: The excerpt.\nexternalUrl: https://external.com/excerpted'
+    });
+    await runCommand(directory, ['build']);
+    expect(JSON.parse(readProjectFile(directory, 'triven/posts.json'))).toEqual([
+      {
+        title: 'Bare',
+        lang: 'en-US',
+        url: 'https://external.com/bare',
+        external: true,
+        excerpt: ''
+      },
+      {
+        title: 'Described',
+        lang: 'en-US',
+        description: 'The description.',
+        url: 'https://external.com/described',
+        external: true,
+        excerpt: 'The description.'
+      },
+      {
+        title: 'Excerpted',
+        lang: 'en-US',
+        description: 'The description.',
+        url: 'https://external.com/excerpted',
+        external: true,
+        excerpt: 'The excerpt.'
+      }
+    ]);
+  });
+
+  it('should leave the page of a post that has only metadata and no divider without content', async () => {
+    const directory = createProject({ 'post.md': 'title: Post' });
+    await runCommand(directory, ['build']);
+    expect(readProjectFile(directory, 'triven/post/index.html')).toContain([
+      '<header class="tn-header"><h1 class="tn-post-title">Post</h1></header>',
+      '<footer class="tn-footer"><a href="../">See all posts</a></footer>'
+    ].join(''));
+  });
+
+  it('should keep a text that looks like metadata if its key is not a metadata one', async () => {
+    const directory = createProject({ 'post.md': 'title: Post\n\nNote: this is the content.' });
+    await runCommand(directory, ['build']);
+    const [post] = JSON.parse(readProjectFile(directory, 'triven/posts.json'));
+    expect(post.excerpt).toEqual('title: Post Note: this is the content.');
   });
 });
