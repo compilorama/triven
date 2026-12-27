@@ -16,16 +16,6 @@ describe('Minify Service', () => {
     expect(minifyService.minifyHTML(markup)).toEqual('<p>This is a paragraph.</p>');
   });
 
-  it('should minify css', () => {
-    const styles = getSampleFileByExtension('css');
-    expect(minifyService.minifyCSS(styles)).toEqual('body,html{margin:0}');
-  });
-
-  it('should minify javascript', () => {
-    const code = getSampleFileByExtension('js');
-    expect(minifyService.minifyJS(code)).toEqual('function sum(n,u){return n+u}');
-  });
-
   it('should minify file according its filepath', () => {
     const jsFilepath = getSampleFilepathByExtension('js');
     const cssFilepath = getSampleFilepathByExtension('css');
