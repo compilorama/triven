@@ -1,19 +1,20 @@
-const { mockTrivenConfig } = require('./testing');
-const configService = require('./config');
+const { createProject, runCommand, readProjectFile } = require('./testing');
 const articleDateService = require('./article-date');
 
 describe('Article Date Service', () => {
-  beforeEach(() => {
-    console.log = jest.fn();
-  });
-
-  afterEach(() => {
-    configService.flush();
-  });
-
-  it('should not build article date markup if no params have been given', () => {
-    expect(articleDateService.buildMarkup()).toEqual('');
-  });
+  async function buildDates(config = 'module.exports = {};'){
+    const directory = createProject({
+      'triven.config.js': config,
+      'english.md': 'date: 2022-03-27\n\n---\n\nEnglish.',
+      'portuguese.md': 'date: 2022-03-26\nlang: pt-BR\n\n---\n\nPortuguese.'
+    });
+    await runCommand(directory, ['build']);
+    const readDates = page => {
+      const html = readProjectFile(directory, `triven/${page}/index.html`);
+      return Array.from(html.matchAll(/<time [^>]*datetime="([^"]*)">([^<]*)<\/time>/g), match => `${match[1]} ${match[2]}`);
+    };
+    return { article: [...readDates('english'), ...readDates('portuguese')], homepage: readDates('.') };
+  }
 
   it('should build article date markup', () => {
     expect(articleDateService.buildMarkup('2022-03-27')).toEqual([
@@ -23,26 +24,19 @@ describe('Article Date Service', () => {
     ].join(''));
   });
 
-  it('should optionally format a date containing month, day, and year separated by slash for american english language', () => {
-    expect(articleDateService.buildMarkup('2022-03-27', 'en-US')).toEqual([
-      '<time class="tn-date" itemprop="dateCreated pubdate datePublished" datetime="2022-03-27">',
-      '3/27/2022',
-      '</time>'
-    ].join(''));
+  it('should format dates as month/day/year for en-US and as day/month/year for another language', async () => {
+    const { article, homepage } = await buildDates();
+    const dates = ['2022-03-27 3/27/2022', '2022-03-26 26/03/2022'];
+    expect(article).toEqual(dates);
+    expect(homepage).toEqual(dates);
   });
 
-  it('should optionally format a date according formatter passed on triven config file', () => {
-    const isoDateString =  '2022-03-27';
-    const lang = 'en-US';
-    mockTrivenConfig({
-      formatters: {
-        date: (isoDateString, lang) => `${isoDateString} ${lang}`
-      }
-    });
-    expect(articleDateService.buildMarkup(isoDateString, lang)).toEqual([
-      '<time class="tn-date" itemprop="dateCreated pubdate datePublished" datetime="2022-03-27">',
-      '2022-03-27 en-US',
-      '</time>'
-    ].join(''));
+  it('should format dates with a custom formatter that receives the date and the language', async () => {
+    const { article, homepage } = await buildDates(
+      'module.exports = { formatters: { date: (date, lang) => `${date} in ${lang}` } };'
+    );
+    const dates = ['2022-03-27 2022-03-27 in en-US', '2022-03-26 2022-03-26 in pt-BR'];
+    expect(article).toEqual(dates);
+    expect(homepage).toEqual(dates);
   });
 });
