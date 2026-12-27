@@ -6,7 +6,7 @@ orbs:
 defaults: &defaults
   docker:
     - image: cimg/node:22.18.0-browsers
-  working_directory: ~/glorious-triven
+  working_directory: ~/triven
 
 jobs:
   install:
@@ -45,7 +45,7 @@ jobs:
     <<: *defaults
     steps:
       - attach_workspace:
-          at: ~/glorious-triven
+          at: ~/triven
       - run:
           name: Format
           command: npm run format
@@ -54,7 +54,7 @@ jobs:
     <<: *defaults
     steps:
       - attach_workspace:
-          at: ~/glorious-triven
+          at: ~/triven
       - run:
           name: Test
           command: npm run test -- --maxWorkers=2 --coverage --coverageReporters=lcov
@@ -66,7 +66,7 @@ jobs:
     steps:
       - checkout
       - attach_workspace:
-          at: ~/glorious-triven
+          at: ~/triven
       - run:
           name: Obtain npm OIDC token
           command: |
