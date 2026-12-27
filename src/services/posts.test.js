@@ -1,6 +1,6 @@
 const path = require('path');
 const postsService = require('./posts');
-const { mockTrivenConfig } = require('./testing');
+const { mockTrivenConfig, createProject, runCommand, readProjectFile, readMock } = require('./testing');
 
 describe('Posts Service', () => {
   function buildMockFilepaths(){
@@ -30,6 +30,44 @@ Brazil (Portuguese: Brasil; Brazilian Portuguese: [bɾaˈziw]), officially the F
         },
         markdownText: markdownText.slice(markdownText.indexOf('---')+3).trim(),
         filepath: filepaths[0]
+      }
+    ]);
+  });
+
+  it('should write posts.json with the metadata and the excerpt of all posts', async () => {
+    const directory = createProject({
+      'external.md': readMock('external-article.md'),
+      'new-year.md': readMock('new-year.md'),
+      'unlisted.md': readMock('unlisted.md')
+    });
+    await runCommand(directory, ['build']);
+    expect(JSON.parse(readProjectFile(directory, 'triven/posts.json'))).toEqual([
+      {
+        title: 'The pearl and the mussels',
+        lang: 'en-US',
+        date: '2020-06-28',
+        url: 'https://rafaelcamargo.com/the-pearl-and-the-mussels',
+        external: true,
+        excerpt: 'Some external article'
+      },
+      {
+        title: 'New year!',
+        lang: 'en-US',
+        date: '2022-01-01',
+        description: 'This is a simple description.',
+        keywords: 'new year, réveillon',
+        url: 'new-year.html',
+        excerpt: 'Happy new year! I don\'t know Yes.'
+      },
+      {
+        title: 'Unlisted',
+        lang: 'en-US',
+        date: '2022-03-25',
+        description: 'This is an unlisted post.',
+        keywords: 'unlisted',
+        unlisted: true,
+        url: 'unlisted.html',
+        excerpt: 'Google won\'t find me out.'
       }
     ]);
   });
