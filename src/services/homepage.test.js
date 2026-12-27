@@ -26,7 +26,7 @@ describe('Homepage Service', () => {
   async function buildBlog(files){
     const directory = createProject(files);
     await runCommand(directory, ['build']);
-    return { directory, readHomepage: (path = '') => readProjectFile(directory, `triven/${path}index.html`) };
+    return { directory, readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
   function getTitles(html){
@@ -37,12 +37,13 @@ describe('Homepage Service', () => {
     return Array.from(html.matchAll(/<\/header><p>(.*?)<\/p><footer/g), match => match[1]);
   }
 
-  function getPageLinks(html){
-    return Array.from(html.matchAll(/<a href="([^"]*)" class="tn-(newer|older)-link">/g), match => `${match[2]} ${match[1]}`);
+  function getPaginationLinks(html){
+    const $ = domService.parseHTMLString(html);
+    return $('.tn-newer-link, .tn-older-link').toArray().map(element => $.html(element));
   }
 
   it('should list the posts from the newest to the oldest with title, date, introduction and link', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       'triven.config.js': 'module.exports = { url: \'https://myblog.com\' };',
       'a.md': buildPost({ title: 'Oldest', date: '2020-01-01' }, 'First content.'),
       'b.md': buildPost({ title: 'Newest', date: '2021-06-21' }, 'Second content.')
@@ -63,7 +64,7 @@ describe('Homepage Service', () => {
         </article>
       </li>
     `;
-    expect(readHomepage()).toEqual(domService.minifyHTML(`
+    expect(readHtmlPage('/')).toEqual(domService.minifyHTML(`
       <!DOCTYPE html>
       <html lang="en-US">
         <head>
@@ -92,11 +93,11 @@ describe('Homepage Service', () => {
   });
 
   it('should introduce a post with its first 340 characters or with the excerpt of its metadata', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       'long.md': buildPost({ date: '2022-01-02' }, readMock('article.html')),
       'custom.md': buildPost({ date: '2022-01-01', excerpt: 'This is an    excerpt.' })
     });
-    expect(getIntroductions(readHomepage())).toEqual([
+    expect(getIntroductions(readHtmlPage('/'))).toEqual([
       [
         'We all can recognize beauty at the right moment we stand before it. ',
         'That was the certainty that I had the day I visited the world\'s ',
@@ -109,49 +110,52 @@ describe('Homepage Service', () => {
   });
 
   it('should introduce a post with its description if the intro type is description', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       'triven.config.js': 'module.exports = { homepagePostIntroType: \'description\' };',
       'post.md': buildPost({ description: 'The description.', excerpt: 'The excerpt.' })
     });
-    expect(getIntroductions(readHomepage())).toEqual(['The description.']);
+    expect(getIntroductions(readHtmlPage('/'))).toEqual(['The description.']);
   });
 
   it('should show html tags mentioned in an introduction as code', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       'post.md': buildPost({ excerpt: 'Use the <video> tag.' })
     });
-    expect(getIntroductions(readHomepage())).toEqual(['Use the <code>&lt;video&gt;</code> tag.']);
+    expect(getIntroductions(readHtmlPage('/'))).toEqual(['Use the <code>&lt;video&gt;</code> tag.']);
   });
 
   it('should leave unlisted posts out', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       'new-year.md': readMock('new-year.md'),
       'unlisted.md': readMock('unlisted.md')
     });
-    expect(getTitles(readHomepage())).toEqual(['New year!']);
+    expect(getTitles(readHtmlPage('/'))).toEqual(['New year!']);
   });
 
   it('should link an external post to its own url opening in a new tab', async () => {
-    const { readHomepage } = await buildBlog({ 'external.md': readMock('external-article.md') });
+    const { readHtmlPage } = await buildBlog({ 'external.md': readMock('external-article.md') });
     const link = '<a href="https://rafaelcamargo.com/the-pearl-and-the-mussels" rel="noopener noreferrer" target="_blank"';
-    expect(readHomepage()).toContain(`${link}>The pearl and the mussels</a>`);
-    expect(readHomepage()).toContain(`${link} class="tn-read-more-link">`);
+    expect(readHtmlPage('/')).toContain(`${link}>The pearl and the mussels</a>`);
+    expect(readHtmlPage('/')).toContain(`${link} class="tn-read-more-link">`);
   });
 
   it('should split the posts in pages of 10 with links to newer and older pages', async () => {
-    const { directory, readHomepage } = await buildBlog({
+    const { directory, readHtmlPage } = await buildBlog({
       'triven.config.js': 'module.exports = { url: \'https://myblog.com\' };',
       ...buildPosts('Post', 21),
       'external.md': buildPost({ title: 'External', date: '2022-01-11', externalUrl: 'https://rafaelcamargo.com' })
     });
-    const secondPage = readHomepage('p/2/');
+    const secondPage = readHtmlPage('/p/2');
     expect(listProjectFiles(`${directory}/triven/p`)).toEqual(['2/index.html', '3/index.html']);
-    expect(getTitles(readHomepage()).length).toEqual(10);
+    expect(getTitles(readHtmlPage('/')).length).toEqual(10);
     expect(getTitles(secondPage).length).toEqual(10);
-    expect(getTitles(readHomepage('p/3/'))).toEqual(['Post 02', 'Post 01']);
-    expect(getPageLinks(readHomepage())).toEqual(['older p/2']);
-    expect(getPageLinks(secondPage)).toEqual(['newer ../../', 'older ../3']);
-    expect(getPageLinks(readHomepage('p/3/'))).toEqual(['newer ../2']);
+    expect(getTitles(readHtmlPage('/p/3'))).toEqual(['Post 02', 'Post 01']);
+    expect(getPaginationLinks(readHtmlPage('/'))).toEqual(['<a href="p/2" class="tn-older-link">Older</a>']);
+    expect(getPaginationLinks(secondPage)).toEqual([
+      '<a href="../../" class="tn-newer-link">Newer</a>',
+      '<a href="../3" class="tn-older-link">Older</a>'
+    ]);
+    expect(getPaginationLinks(readHtmlPage('/p/3'))).toEqual(['<a href="../2" class="tn-newer-link">Newer</a>']);
     expect(secondPage).toContain('<a href="../../post-11">Post 11</a>');
     expect(secondPage).toContain('<a href="https://rafaelcamargo.com" rel="noopener noreferrer" target="_blank">External</a>');
     expect(secondPage).toContain(`href="../../a/triven-${getExpectedTrivenStylesheetHash()}.css"`);
@@ -164,29 +168,29 @@ describe('Homepage Service', () => {
   });
 
   it('should write the main homepage and one homepage per language paginated separately', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       ...buildPosts('English', 12, 'en-US'),
       ...buildPosts('Portuguese', 11, 'pt-BR')
     });
-    expect(getTitles(readHomepage()).length).toEqual(10);
-    expect(getTitles(readHomepage('p/3/')).length).toEqual(3);
-    expect(readHomepage('l/pt-BR/')).toContain('<html lang="pt-BR">');
-    expect(getTitles(readHomepage('l/en-US/p/2/'))).toEqual(['English 02', 'English 01']);
-    expect(getTitles(readHomepage('l/pt-BR/p/2/'))).toEqual(['Portuguese 01']);
-    expect(getPageLinks(readHomepage('l/pt-BR/'))).toEqual(['older p/2']);
-    expect(getPageLinks(readHomepage('l/pt-BR/p/2/'))).toEqual(['newer ../../']);
-    expect(readHomepage('l/pt-BR/')).toContain('<a href="../../portuguese-11">Portuguese 11</a>');
-    expect(readHomepage('l/pt-BR/p/2/')).toContain('<a href="../../../../portuguese-01">Portuguese 01</a>');
+    expect(getTitles(readHtmlPage('/')).length).toEqual(10);
+    expect(getTitles(readHtmlPage('/p/3')).length).toEqual(3);
+    expect(readHtmlPage('/l/pt-BR')).toContain('<html lang="pt-BR">');
+    expect(getTitles(readHtmlPage('/l/en-US/p/2'))).toEqual(['English 02', 'English 01']);
+    expect(getTitles(readHtmlPage('/l/pt-BR/p/2'))).toEqual(['Portuguese 01']);
+    expect(getPaginationLinks(readHtmlPage('/l/pt-BR'))).toEqual(['<a href="p/2" class="tn-older-link">Older</a>']);
+    expect(getPaginationLinks(readHtmlPage('/l/pt-BR/p/2'))).toEqual(['<a href="../../" class="tn-newer-link">Newer</a>']);
+    expect(readHtmlPage('/l/pt-BR')).toContain('<a href="../../portuguese-11">Portuguese 11</a>');
+    expect(readHtmlPage('/l/pt-BR/p/2')).toContain('<a href="../../../../portuguese-01">Portuguese 01</a>');
   });
 
   it('should mark a post listed on a homepage of another language with its own language', async () => {
-    const { readHomepage } = await buildBlog({
+    const { readHtmlPage } = await buildBlog({
       ...buildPosts('English', 1, 'en-US'),
       ...buildPosts('Portuguese', 1, 'pt-BR')
     });
     const marked = '<article itemscope itemtype="http://schema.org/BlogPosting" lang="pt-BR">';
-    expect(readHomepage()).toContain(marked);
-    expect(readHomepage()).not.toContain('lang="en-US"><header');
-    expect(readHomepage('l/pt-BR/')).not.toContain(marked);
+    expect(readHtmlPage('/')).toContain(marked);
+    expect(readHtmlPage('/')).not.toContain('lang="en-US"><header');
+    expect(readHtmlPage('/l/pt-BR')).not.toContain(marked);
   });
 });
