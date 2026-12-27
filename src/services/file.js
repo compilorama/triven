@@ -9,6 +9,7 @@ class FileService {
     this.glob = getDependency(dependencies, 'glob', glob);
     this.fileSystem = getDependency(dependencies, 'fileSystem', fileSystem);
     this.req = getDependency(dependencies, 'req', require);
+    this.pendingWrites = [];
   }
 
   require(filepath){
@@ -16,7 +17,11 @@ class FileService {
   }
 
   copySync(srcFilepath, destFilepath){
-    this.fileSystem.copyFileSync(srcFilepath, destFilepath);
+    try {
+      this.fileSystem.copyFileSync(srcFilepath, destFilepath);
+    } catch(err) {
+      throw new Error(`Failed to copy ${srcFilepath} to ${destFilepath}: ${err.message}`);
+    }
   }
 
   read(filepath, onSuccess){
@@ -47,16 +52,23 @@ class FileService {
     });
   }
 
-  write(filepath, data, onSuccess, onError){
-    this.fileSystem.writeFile(filepath, data, err => {
-      if(err) return handleWriteError(err, filepath, onError);
-      onSuccess && onSuccess();
+  write(filepath, data){
+    const writing = new Promise((resolve, reject) => {
+      this.fileSystem.writeFile(filepath, data, err => err ? reject(buildWriteError(err, filepath)) : resolve());
     });
+    this.pendingWrites.push(writing.then(() => null, err => err));
+    return writing;
+  }
+
+  // waits for all writes started so far and returns their failures
+  async settleWrites(){
+    const results = await Promise.all(this.pendingWrites.splice(0));
+    return results.filter(err => err);
   }
 }
 
-function handleWriteError(err, filepath, onError){
-  return onError ? onError(err) : console.log(`Failed to write ${filepath}`, err);
+function buildWriteError(err, filepath){
+  return new Error(`Failed to write ${filepath}: ${err.message}`);
 }
 
 function getDependency(dependencies, dependencyName, rawDependency){

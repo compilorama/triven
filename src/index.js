@@ -34,6 +34,6 @@ function handleCommand(commandName, args){
   return console.log(`Unknown command "${commandName}". ${HELPER_TEXT}`);
 }
 
-_public.init();
+_public.execution = _public.init();
 
 module.exports = _public;

@@ -1,10 +1,8 @@
-const fs = require('fs');
 const path = require('path');
 const articleService = require('./article');
 const assetsService = require('./assets');
 const { fileService } = require('./file');
 const configService = require('./config');
-const dateService = require('./date');
 const domService = require('./dom');
 const homepageService = require('./homepage');
 const postsService = require('./posts');
@@ -18,7 +16,7 @@ describe('Build Service', () => {
 
   beforeEach(() => {
     console.log = jest.fn();
-    fileService.write = jest.fn((path, data, onSuccess) => onSuccess && onSuccess());
+    fileService.write = jest.fn(() => Promise.resolve());
     fileService.copySync = jest.fn();
     homepageService.build = jest.fn();
   });
@@ -27,24 +25,7 @@ describe('Build Service', () => {
     assetsService.flushCache();
   });
 
-  it('should create a demo post if no markdown files have been found on source directory', done => {
-    fileService.collect = jest.fn((pattern, onSuccess) => {
-      const filepaths = fileService.collect.mock.calls.length === 1 ? [] : [buildPathToMarkdownMock()];
-      onSuccess(filepaths);
-    });
-    const post = fs.readFileSync(path.join(__dirname, '../templates/introducing-triven.md'), 'utf-8');
-    const date = dateService.buildTodayISODate();
-    const { sourceDirectory } = configService.get();
-    buildService.init(() => {
-      expect(console.log).toHaveBeenCalledWith('Building files...');
-      expect(fileService.collect).toHaveBeenCalledWith(`${sourceDirectory}/**/*.md`, expect.any(Function));
-      expect(fileService.write).toHaveBeenCalledWith(`${sourceDirectory}/introducing-triven.md`, post.replace('{date}', date), expect.any(Function));
-      expect(console.log).toHaveBeenCalledWith('Files successfully built!');
-      done();
-    });
-  });
-
-  it('should convert markdown files to html files if markdown files have been found on source directory', done => {
+  it('should convert markdown files to html files if markdown files have been found on source directory', async () => {
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess([buildPathToMarkdownMock()]));
     const data = domService.minifyHTML(`
 <!DOCTYPE html>
@@ -83,14 +64,12 @@ describe('Build Service', () => {
 </html>
 `.trim());
     const { sourceDirectory, outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.write).not.toHaveBeenCalledWith(`${sourceDirectory}/hello-world.md`, expect.any(String));
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).not.toHaveBeenCalledWith(`${sourceDirectory}/hello-world.md`, expect.any(String));
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
   });
 
-  it('should optionally set an image for the article', done => {
+  it('should optionally set an image for the article', async () => {
     mockTrivenConfig({ url: 'https://rafaelcamargo.com/blog' });
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess([buildPathToMarkdownMock('social-image-article.md')]));
     const data = domService.minifyHTML(`
@@ -131,13 +110,11 @@ describe('Build Service', () => {
 </html>
 `).trim();
     const { outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/social-image-article/index.html`, data);
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/social-image-article/index.html`, data);
   });
 
-  it('should optionally set an image alt for the article', done => {
+  it('should optionally set an image alt for the article', async () => {
     mockTrivenConfig({ url: 'https://rafaelcamargo.com/blog' });
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess([buildPathToMarkdownMock('social-image-alt-article.md')]));
     const data = domService.minifyHTML(`
@@ -176,14 +153,12 @@ describe('Build Service', () => {
 </html>
 `).trim();
     const { outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.copySync).toHaveBeenCalledWith(path.join(__dirname, '../mocks/social-image.png'), `${outputDirectory}/a/social-image-3c01781393bb06e25f224a87d0d3dbb7.png`);
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/social-image-alt-article/index.html`, data);
-      done();
-    });
+    await buildService.init();
+    expect(fileService.copySync).toHaveBeenCalledWith(path.join(__dirname, '../mocks/social-image.png'), `${outputDirectory}/a/social-image-3c01781393bb06e25f224a87d0d3dbb7.png`);
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/social-image-alt-article/index.html`, data);
   });
 
-  it('should optionally use a custom article template', done => {
+  it('should optionally use a custom article template', async () => {
     mockTrivenConfig({
       templates: {
         article: './src/mocks/custom-article.html'
@@ -228,13 +203,11 @@ describe('Build Service', () => {
 </html>
 `.trim());
     const { outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
   });
 
-  it('should optionally customize article footer', done => {
+  it('should optionally customize article footer', async () => {
     mockTrivenConfig({
       templates: {
         article: './src/mocks/custom-footer-article.html'
@@ -282,42 +255,45 @@ describe('Build Service', () => {
 </html>
 `.trim());
     const { outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
   });
 
-  it('should not save an html file to article if it is an external article', done => {
+  it('should not save an html file to article if it is an external article', async () => {
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess([path.join(__dirname, '../mocks/external-article.md')]));
     const { outputDirectory } = configService.get();
-    buildService.init(() => {
-      expect(fileService.write).not.toHaveBeenCalledWith(`${outputDirectory}/external-article/index.html`, expect.any(String));
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).not.toHaveBeenCalledWith(`${outputDirectory}/external-article/index.html`, expect.any(String));
   });
 
-  it('should build homepage', done => {
+  it('should build homepage', async () => {
     const filepaths = [buildPathToMarkdownMock()];
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess(filepaths));
     const { outputDirectory } = configService.get();
     const [postData] = postsService.buildData(filepaths);
     const { summary } = articleService.build(postData);
-    buildService.init(() => {
-      expect(homepageService.build).toHaveBeenCalledWith([summary], outputDirectory);
-      done();
-    });
+    await buildService.init();
+    expect(homepageService.build).toHaveBeenCalledWith([summary], outputDirectory);
   });
 
-  it('should save a JSON containing all post summaries', done => {
+  it('should save a JSON containing all post summaries', async () => {
     const filepaths = [buildPathToMarkdownMock()];
     fileService.collect = jest.fn((pattern, onSuccess) => onSuccess(filepaths));
     const { outputDirectory } = configService.get();
     const [postData] = postsService.buildData(filepaths);
     const { summary } = articleService.build(postData);
-    buildService.init(() => {
-      expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/posts.json`, JSON.stringify([summary]));
-      done();
-    });
+    await buildService.init();
+    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/posts.json`, JSON.stringify([summary]));
+  });
+
+  it('should end the build as failed if the markdown files cannot be collected', async () => {
+    const error = new Error('Failed to collect');
+    fileService.collect = jest.fn((pattern, onSuccess, onError) => onError(error));
+    await buildService.init();
+    const { exitCode } = process;
+    process.exitCode = undefined;
+    expect(console.log).toHaveBeenCalledWith(error);
+    expect(console.log).not.toHaveBeenCalledWith('Files successfully built!');
+    expect(exitCode).toEqual(1);
   });
 });
