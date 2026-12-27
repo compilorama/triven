@@ -1,3 +1,4 @@
+const domService = require('./dom');
 const {
   createProject,
   runCommand,
@@ -75,6 +76,11 @@ describe('Feed Service', () => {
     };
   }
 
+  function getEntryTitles(feed){
+    const $ = domService.parseHTMLString(feed);
+    return $('entry > title').toArray().map(element => $.html(element));
+  }
+
   async function buildBlog(files){
     mockCurrentDate('2024-03-05T12:00:00.000Z');
     const directory = createProject(files);
@@ -104,7 +110,6 @@ describe('Feed Service', () => {
     expect(listProjectFiles(directory).filter(path => path.endsWith('feed.atom'))).toEqual([]);
   });
 
-
   it('should leave a post without a date out of the feeds keeping it on the homepage and in posts.json', async () => {
     const files = buildBlogFiles();
     const directory = await buildBlog({ ...files, 'undated.md': 'title: Undated\n---' });
@@ -112,7 +117,7 @@ describe('Feed Service', () => {
     const titles = JSON.parse(readProjectFile(directory, 'triven/posts.json')).map(post => post.title);
     feeds.forEach(feed => expect(feed).not.toContain('Undated'));
     feeds.forEach(feed => expect(feed).not.toContain('undefined'));
-    expect(readProjectFile(directory, 'triven/index.html')).toContain('>Undated</a>');
+    expect(readProjectFile(directory, 'triven/index.html')).toContain('<a href="undated">Undated</a>');
     expect(titles).toContain('Undated');
   });
 
@@ -127,8 +132,18 @@ describe('Feed Service', () => {
     const config = 'module.exports = { url: \'https://myblog.com\' };';
     const directory = await buildBlog({ 'triven.config.js': config, ...Object.fromEntries(posts) });
     const feed = readProjectFile(directory, 'triven/feed.atom');
-    const titles = Array.from(feed.matchAll(/<entry>\s*<id>[^<]*<\/id>\s*<title>([^<]*)<\/title>/g), match => match[1]);
-    expect(titles).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(number => `Dated ${String(number).padStart(2, '0')}`));
+    expect(getEntryTitles(feed)).toEqual([
+      '<title>Dated 12</title>',
+      '<title>Dated 11</title>',
+      '<title>Dated 10</title>',
+      '<title>Dated 09</title>',
+      '<title>Dated 08</title>',
+      '<title>Dated 07</title>',
+      '<title>Dated 06</title>',
+      '<title>Dated 05</title>',
+      '<title>Dated 04</title>',
+      '<title>Dated 03</title>'
+    ]);
   });
 
   it('should write a feed without entries if no post has a date', async () => {
