@@ -6,6 +6,13 @@
   "bin": {
     "triven": "src/index.js"
   },
+  "files": [
+    "src",
+    "!src/**/*.test.js",
+    "!src/mocks",
+    "!src/services/testing.js",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "format": "eslint ./src/**/*.js",
     "test": "jest"
