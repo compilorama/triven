@@ -7,6 +7,9 @@ const { fileService } = require('./file');
 const _public = {};
 const TESTS_DIRECTORY = path.join(__dirname, '../../tests-temp');
 
+// how many projects each test case has created so far, by the name of the case
+const projectCounts = {};
+
 _public.mockTrivenConfig = customConfig => {
   configService.flush();
   fileService.require = jest.fn(filepath => buildFilesMock(customConfig)[filepath]);
@@ -15,8 +18,6 @@ _public.mockTrivenConfig = customConfig => {
 _public.getExpectedTrivenStylesheetHash = () => {
   return '6d4be2399e652dfdd2b6c554b0f123f1';
 };
-
-_public.projectCounts = {};
 
 // each project has its own directory, named after the case, which starts empty. Projects never
 // share one because Jest keeps the source of the files it has already loaded, as the config file
@@ -60,8 +61,8 @@ _public.readMock = filename => fs.readFileSync(path.join(__dirname, `../mocks/${
 function buildProjectName(){
   const { currentTestName } = expect.getState();
   const caseName = currentTestName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  _public.projectCounts[caseName] = (_public.projectCounts[caseName] || 0) + 1;
-  return `${caseName}-${_public.projectCounts[caseName]}`;
+  projectCounts[caseName] = (projectCounts[caseName] || 0) + 1;
+  return `${caseName}-${projectCounts[caseName]}`;
 }
 
 function writeProjectFile(directory, filepath, content){
