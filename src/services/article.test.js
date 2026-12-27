@@ -30,13 +30,6 @@ describe('Articles Service', () => {
     console.log = jest.fn();
   });
 
-  it('should See All Posts link point to language-specif homepage if blog contains more than one language', () => {
-    const filepaths = [path.join(__dirname, '../mocks/images.md')];
-    const [postData] = postsService.buildData(filepaths);
-    const { article } = articleService.build(postData, ['en-US', 'pt-BR']);
-    expect(article).toContain('<a href="../l/en-US">See all posts</a>');
-  });
-
   it('should optionally use custom translation for labels', () => {
     mockTrivenConfig({ translations: { 'pt-BR': { seeAllPosts: 'Todas as publicações' } } });
     const filepaths = [path.join(__dirname, '../mocks/portuguese.md')];
@@ -213,5 +206,14 @@ describe('Articles Service', () => {
     expect(listProjectFiles(directory)).not.toContain('triven/external/index.html');
     expect(post.url).toEqual('https://rafaelcamargo.com/the-pearl-and-the-mussels');
     expect(post.external).toEqual(true);
+  });
+
+  it('should link See All Posts to the homepage of the language of the post', async () => {
+    const { readArticle } = await buildArticles({
+      'new-year.md': readMock('new-year.md'),
+      'portuguese.md': readMock('portuguese.md')
+    });
+    expect(readArticle('new-year')).toContain('<a href="../l/en-US">See all posts</a>');
+    expect(readArticle('portuguese')).toContain('<a href="../l/pt-BR">See all posts</a>');
   });
 });

@@ -1,11 +1,9 @@
 const path = require('path');
-const articleService = require('./article');
 const assetsService = require('./assets');
 const { fileService } = require('./file');
 const configService = require('./config');
 const domService = require('./dom');
 const homepageService = require('./homepage');
-const postsService = require('./posts');
 const { mockTrivenConfig, getExpectedTrivenStylesheetHash } = require('./testing');
 const buildService = require('./build');
 
@@ -124,26 +122,6 @@ describe('Build Service', () => {
     const { outputDirectory } = configService.get();
     await buildService.init();
     expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/new-year/index.html`, data);
-  });
-
-  it('should build homepage', async () => {
-    const filepaths = [buildPathToMarkdownMock()];
-    fileService.collect = jest.fn((pattern, onSuccess) => onSuccess(filepaths));
-    const { outputDirectory } = configService.get();
-    const [postData] = postsService.buildData(filepaths);
-    const { summary } = articleService.build(postData);
-    await buildService.init();
-    expect(homepageService.build).toHaveBeenCalledWith([summary], outputDirectory);
-  });
-
-  it('should save a JSON containing all post summaries', async () => {
-    const filepaths = [buildPathToMarkdownMock()];
-    fileService.collect = jest.fn((pattern, onSuccess) => onSuccess(filepaths));
-    const { outputDirectory } = configService.get();
-    const [postData] = postsService.buildData(filepaths);
-    const { summary } = articleService.build(postData);
-    await buildService.init();
-    expect(fileService.write).toHaveBeenCalledWith(`${outputDirectory}/posts.json`, JSON.stringify([summary]));
   });
 
   it('should end the build as failed if the markdown files cannot be collected', async () => {

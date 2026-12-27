@@ -37,6 +37,13 @@ _public.runCommand = async (directory, args, { onLog } = {}) => {
   }
 };
 
+_public.mockCurrentDate = isoDate => {
+  const realTimers = [
+    'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'setInterval', 'setTimeout'
+  ];
+  jest.useFakeTimers({ now: new Date(isoDate), doNotFake: realTimers });
+};
+
 _public.readProjectFile = (directory, filepath, encoding = 'utf-8') => {
   return fs.readFileSync(path.join(directory, filepath), encoding);
 };
