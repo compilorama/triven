@@ -5,8 +5,8 @@ orbs:
 
 defaults: &defaults
   docker:
-    - image: cimg/node:18.19.0-browsers
-  working_directory: ~/glorious-triven
+    - image: cimg/node:22.18.0-browsers
+  working_directory: ~/triven
 
 jobs:
   install:
@@ -15,16 +15,16 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - v1-dependencies-{{ checksum "package-lock.json" }}
+          - v2-dependencies-node22-{{ checksum "package-lock.json" }}
           # fallback to using the latest cache if no exact match is found
-          - v1-dependencies-
+          - v2-dependencies-node22-
       - run:
           name: Install
           command: npm install
       - save_cache:
           paths:
             - node_modules
-          key: v1-dependencies-{{ checksum "package-lock.json" }}
+          key: v2-dependencies-node22-{{ checksum "package-lock.json" }}
       - persist_to_workspace:
           root: "."
           paths:
@@ -33,16 +33,19 @@ jobs:
             - "jest.*.js"
             - ".babelrc"
             - ".eslintrc"
+            - "release.config.cjs"
+            - "release.dry-run.config.cjs"
             - "node_modules"
             - ".git/*"
             - ".circleci/*"
             - "src/*"
+            - "scripts/*"
 
   format:
     <<: *defaults
     steps:
       - attach_workspace:
-          at: ~/glorious-triven
+          at: ~/triven
       - run:
           name: Format
           command: npm run format
@@ -51,12 +54,26 @@ jobs:
     <<: *defaults
     steps:
       - attach_workspace:
-          at: ~/glorious-triven
+          at: ~/triven
       - run:
           name: Test
           command: npm run test -- --maxWorkers=2 --coverage --coverageReporters=lcov
       - coveralls/upload:
           verbose: true
+
+  release:
+    <<: *defaults
+    steps:
+      - checkout
+      - attach_workspace:
+          at: ~/triven
+      - run:
+          name: Obtain npm OIDC token
+          command: |
+            echo "export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')" >> "$BASH_ENV"
+      - run:
+          name: Release
+          command: npm run release
 
 workflows:
   version: 2
@@ -69,3 +86,10 @@ workflows:
       - test:
           requires:
             - install
+      - release:
+          requires:
+            - format
+            - test
+          filters:
+            branches:
+              only: master
