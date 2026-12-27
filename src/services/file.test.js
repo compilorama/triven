@@ -39,6 +39,17 @@ describe('File Service', () => {
     expect(fileSystemMock.copyFileSync).toHaveBeenCalledWith(source, destination);
   });
 
+  it('should report a failure to copy a file with its path', () => {
+    const fileSystemMock = { copyFileSync: jest.fn(() => {
+      throw new Error('some error');
+    }) };
+    const fileService = new FileService({
+      fileSystem: fileSystemMock
+    });
+    expect(() => fileService.copySync('some/dir/file.jpg', 'other/dir/file.jpg'))
+      .toThrow('Failed to copy some/dir/file.jpg to other/dir/file.jpg: some error');
+  });
+
   it('should get file info by filepath', () => {
     const filepath = 'some/path/to/file.js';
     expect(fileService.getFileInfoByFilepath(filepath)).toEqual({
@@ -149,42 +160,25 @@ describe('File Service', () => {
     expect(typeof fileSystemMock.writeFile.mock.calls[0][2]).toEqual('function');
   });
 
-  it('should execute success callback on write file success if callback has been provided', () => {
-    const fileSystemMock = { writeFile: jest.fn((filepath, data, onComplete) => {
-      onComplete();
-    }) };
-    const onSuccess = jest.fn();
+  it('should resolve after a file has been written', async () => {
+    const fileSystemMock = { writeFile: jest.fn((filepath, data, onComplete) => onComplete(null)) };
     const fileService = new FileService({
       fileSystem: fileSystemMock
     });
-    fileService.write('./some/path/to/file.js', 'some data', onSuccess);
-    expect(onSuccess).toHaveBeenCalled();
+    await expect(fileService.write('./some/path/to/file.js', 'some data')).resolves.toEqual(undefined);
+    await expect(fileService.settleWrites()).resolves.toEqual([]);
   });
 
-  it('should execute error callback on write file error', () => {
-    const errorMock = 'some error';
+  it('should report a failure to write a file with its path', async () => {
     const fileSystemMock = { writeFile: jest.fn((filepath, data, onComplete) => {
-      onComplete(errorMock);
-    }) };
-    const onError = jest.fn();
-    const fileService = new FileService({
-      fileSystem: fileSystemMock
-    });
-    fileService.write('./some/path/to/file.js', 'some data', jest.fn(), onError);
-    expect(onError).toHaveBeenCalledWith(errorMock);
-  });
-
-  it('should log error on write file error if no error callback has been provided', () => {
-    const errorMock = 'some error';
-    const fileSystemMock = { writeFile: jest.fn((filepath, data, onComplete) => {
-      onComplete(errorMock);
+      onComplete(new Error('some error'));
     }) };
     const fileService = new FileService({
       fileSystem: fileSystemMock
     });
-    console.log = jest.fn();
-    fileService.write('./path/to/file.js', 'some data');
-    expect(console.log).toHaveBeenCalledWith('Failed to write ./path/to/file.js', errorMock);
+    const message = 'Failed to write ./path/to/file.js: some error';
+    await expect(fileService.write('./path/to/file.js', 'some data')).rejects.toThrow(message);
+    await expect(fileService.settleWrites()).resolves.toEqual([new Error(message)]);
   });
 
   it('should export a singleton', () => {

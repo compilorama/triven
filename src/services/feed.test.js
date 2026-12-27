@@ -1,116 +1,156 @@
-const configService = require('./config');
-const dateService = require('./date');
-const { fileService } = require('./file');
-const { mockTrivenConfig } = require('./testing');
-const postsMock = require('../mocks/posts');
-const feedService = require('./feed');
+const domService = require('./dom');
+const {
+  createProject,
+  runCommand,
+  readProjectFile,
+  listProjectFiles,
+  mockCurrentDate
+} = require('./testing');
 
 describe('Feed Service', () => {
-  function mockBaseConfig(){
-    const title = 'My Blog';
-    const url = 'https://myblog.com';
-    const outputDirectory = 'some/dir';
-    return { outputDirectory, url, title };
-  }
-
-  function getNowISOString(){
-    const date = new Date();
-    return dateService.removeSecondsFractionFromISOString(date.toISOString());
-  }
-
-  beforeEach(() => {
-    fileService.write = jest.fn();
-  });
-
-  it('should not build an atom file if no url has been set on triven config file', () => {
-    mockTrivenConfig({});
-    feedService.build(postsMock);
-    expect(fileService.write).not.toHaveBeenCalled();
-  });
-
-  it('should build an atom file', () => {
-    const config = mockBaseConfig();
-    mockTrivenConfig(config);
-    feedService.build(postsMock);
-    expect(fileService.write).toHaveBeenCalledWith(
-      `${configService.get().outputDirectory}/feed.atom`,`<?xml version="1.0" encoding="UTF-8"?>
-<feed xml:lang="en-US" xmlns="http://www.w3.org/2005/Atom">
-  <id>${config.url}/</id>
-  <title>${config.title}</title>
-  <link rel="alternate" type="text/html" href="${config.url}/"/>
-  <link rel="self" type="application/atom+xml" href="${config.url}/feed.atom"/>
-  <updated>${getNowISOString()}</updated>
-  <author>
-    <name>${config.title}</name>
-  </author>
-  <entry>
-    <id>${config.url}/new-year</id>
-    <title>New year!</title>
-    <link rel="alternate" type="text/html" href="${config.url}/new-year"/>
-    <published>2020-01-01T00:00:35Z</published>
-    <updated>2020-01-01T00:00:35Z</updated>
-    <summary>
-      This is an excerpt for the first post
-    </summary>
-  </entry>
-  <entry>
-    <id>https://rafaelcamargo.com/the-pearl-and-the-mussels</id>
-    <title>The pearl and the mussels</title>
-    <link rel="alternate" type="text/html" href="https://rafaelcamargo.com/the-pearl-and-the-mussels"/>
-    <published>2021-06-21T00:00:25Z</published>
-    <updated>2021-06-21T00:00:25Z</updated>
-    <summary>
-      This is an excerpt for the second post
-    </summary>
-  </entry>
-  <entry>
-    <id>https://rafaelcamargo.com/incondicional-inhotim</id>
-    <title>Incondicional Inhotim</title>
-    <link rel="alternate" type="text/html" href="https://rafaelcamargo.com/incondicional-inhotim"/>
-    <published>2020-06-28T00:00:21Z</published>
-    <updated>2020-06-28T00:00:21Z</updated>
-    <summary>
-      Esse é um excerto para o terceiro artigo.
-    </summary>
-  </entry>
-</feed>`
-    );
-  });
-
-  it('should optionally build an atom file specifying a language', () => {
-    const lang ='pt-BR';
-    const postSummaryMock = {
-      title: 'Pérolas e mariscos',
-      date: '2020-05-31',
-      url: 'perolas-e-mariscos.html',
-      lang: 'pt-BR',
-      excerpt: 'Excerto.'
+  function buildBlogFiles(config = 'module.exports = { url: \'https://myblog.com\', title: \'My Blog\' };'){
+    return {
+      'triven.config.js': config,
+      'new-year.md': [
+        'title: New year!', 'date: 2020-01-01', 'description: It is a new year.', 'keywords: new, year',
+        'excerpt: This is an excerpt for the first post', '---'
+      ].join('\n'),
+      'pearl.md': [
+        'title: The pearl and the mussels', 'date: 2021-06-21',
+        'externalUrl: https://rafaelcamargo.com/the-pearl-and-the-mussels',
+        'excerpt: This is an excerpt for the second post', '---'
+      ].join('\n'),
+      'perolas.md': ['title: Pérolas', 'date: 2020-05-31', 'lang: pt-BR', 'excerpt: Excerto.', '---'].join('\n'),
+      'unlisted.md': ['title: Unlisted', 'date: 2022-03-25', 'unlisted: true', '---'].join('\n')
     };
-    const config = mockBaseConfig();
-    mockTrivenConfig(config);
-    feedService.build([postSummaryMock], lang);
-    expect(fileService.write).toHaveBeenCalledWith(
-      `${configService.get().outputDirectory}/l/${lang}/feed.atom`,`<?xml version="1.0" encoding="UTF-8"?>
-<feed xml:lang="${lang}" xmlns="http://www.w3.org/2005/Atom">
-  <id>${config.url}/l/${lang}/</id>
-  <title>${config.title}</title>
-  <link rel="alternate" type="text/html" href="${config.url}/l/${lang}/"/>
-  <link rel="self" type="application/atom+xml" href="${config.url}/l/${lang}/feed.atom"/>
-  <updated>${getNowISOString()}</updated>
-  <author>
-    <name>${config.title}</name>
-  </author>
+  }
+
+  function buildEntry({ uri, title, date, excerpt }){
+    return `
   <entry>
-    <id>${config.url}/perolas-e-mariscos</id>
-    <title>Pérolas e mariscos</title>
-    <link rel="alternate" type="text/html" href="${config.url}/perolas-e-mariscos"/>
-    <published>2020-05-31T00:00:18Z</published>
-    <updated>2020-05-31T00:00:18Z</updated>
+    <id>${uri}</id>
+    <title>${title}</title>
+    <link rel="alternate" type="text/html" href="${uri}"/>
+    <published>${date}</published>
+    <updated>${date}</updated>
     <summary>
-      Excerto.
+      ${excerpt}
     </summary>
-  </entry>
-</feed>`
-    );
+  </entry>`;
+  }
+
+  function buildFeed(lang, baseUrl, entries){
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<feed xml:lang="${lang}" xmlns="http://www.w3.org/2005/Atom">
+  <id>${baseUrl}/</id>
+  <title>My Blog</title>
+  <link rel="alternate" type="text/html" href="${baseUrl}/"/>
+  <link rel="self" type="application/atom+xml" href="${baseUrl}/feed.atom"/>
+  <updated>2024-03-05T12:00:00Z</updated>
+  <author>
+    <name>My Blog</name>
+  </author>${entries.map(buildEntry).join('')}
+</feed>`;
+  }
+
+  function buildEntries(){
+    return {
+      newYear: {
+        uri: 'https://myblog.com/new-year',
+        title: 'New year!',
+        date: '2020-01-01T00:00:35Z',
+        excerpt: 'This is an excerpt for the first post'
+      },
+      pearl: {
+        uri: 'https://rafaelcamargo.com/the-pearl-and-the-mussels',
+        title: 'The pearl and the mussels',
+        date: '2021-06-21T00:00:25Z',
+        excerpt: 'This is an excerpt for the second post'
+      },
+      perolas: {
+        uri: 'https://myblog.com/perolas',
+        title: 'Pérolas',
+        date: '2020-05-31T00:00:07Z',
+        excerpt: 'Excerto.'
+      }
+    };
+  }
+
+  function getEntryTitles(feed){
+    const $ = domService.parseHTMLString(feed);
+    return $('entry > title').toArray().map(element => $.html(element));
+  }
+
+  async function buildBlog(files){
+    mockCurrentDate('2024-03-05T12:00:00.000Z');
+    const directory = createProject(files);
+    await runCommand(directory, ['build']);
+    jest.useRealTimers();
+    return directory;
+  }
+
+  it('should write a feed with absolute urls including external posts and leaving unlisted ones out', async () => {
+    const directory = await buildBlog(buildBlogFiles());
+    const { newYear, pearl, perolas } = buildEntries();
+    expect(readProjectFile(directory, 'triven/feed.atom'))
+      .toEqual(buildFeed('en-US', 'https://myblog.com', [pearl, perolas, newYear]));
+  });
+
+  it('should write one feed per language besides the main one', async () => {
+    const directory = await buildBlog(buildBlogFiles());
+    const { newYear, pearl, perolas } = buildEntries();
+    expect(readProjectFile(directory, 'triven/l/en-US/feed.atom'))
+      .toEqual(buildFeed('en-US', 'https://myblog.com/l/en-US', [pearl, newYear]));
+    expect(readProjectFile(directory, 'triven/l/pt-BR/feed.atom'))
+      .toEqual(buildFeed('pt-BR', 'https://myblog.com/l/pt-BR', [perolas]));
+  });
+
+  it('should not write a feed if url is not set', async () => {
+    const directory = await buildBlog(buildBlogFiles('module.exports = {};'));
+    expect(listProjectFiles(directory).filter(path => path.endsWith('feed.atom'))).toEqual([]);
+  });
+
+  it('should leave a post without a date out of the feeds keeping it on the homepage and in posts.json', async () => {
+    const files = buildBlogFiles();
+    const directory = await buildBlog({ ...files, 'undated.md': 'title: Undated\n---' });
+    const feeds = ['triven/feed.atom', 'triven/l/en-US/feed.atom'].map(path => readProjectFile(directory, path));
+    const titles = JSON.parse(readProjectFile(directory, 'triven/posts.json')).map(post => post.title);
+    feeds.forEach(feed => expect(feed).not.toContain('Undated'));
+    feeds.forEach(feed => expect(feed).not.toContain('undefined'));
+    expect(readProjectFile(directory, 'triven/index.html')).toContain('<a href="undated">Undated</a>');
+    expect(titles).toContain('Undated');
+  });
+
+  it('should fill the feed with the 10 newest posts that have a date', async () => {
+    const posts = Array.from({ length: 12 }, (item, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      return [
+        [`${number}-dated.md`, `title: Dated ${number}\ndate: 2022-01-${number}\n---`],
+        [`${number}-undated.md`, `title: Undated ${number}\n---`]
+      ];
+    }).flat();
+    const config = 'module.exports = { url: \'https://myblog.com\' };';
+    const directory = await buildBlog({ 'triven.config.js': config, ...Object.fromEntries(posts) });
+    const feed = readProjectFile(directory, 'triven/feed.atom');
+    expect(getEntryTitles(feed)).toEqual([
+      '<title>Dated 12</title>',
+      '<title>Dated 11</title>',
+      '<title>Dated 10</title>',
+      '<title>Dated 09</title>',
+      '<title>Dated 08</title>',
+      '<title>Dated 07</title>',
+      '<title>Dated 06</title>',
+      '<title>Dated 05</title>',
+      '<title>Dated 04</title>',
+      '<title>Dated 03</title>'
+    ]);
+  });
+
+  it('should write a feed without entries if no post has a date', async () => {
+    const directory = await buildBlog({
+      'triven.config.js': 'module.exports = { url: \'https://myblog.com\', title: \'My Blog\' };',
+      'undated.md': 'title: Undated\n---'
+    });
+    expect(readProjectFile(directory, 'triven/feed.atom')).toEqual(buildFeed('en-US', 'https://myblog.com', []));
   });
 });

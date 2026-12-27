@@ -4,22 +4,25 @@ const listService = require('./list');
 const { fileService } = require('./file');
 const { buildHrefPrefixes } = require('./homepage-href');
 const pageService = require('./page');
+const summaryService = require('./summary');
 
 const _public = {};
 
 _public.build = ([...postSummaries], outputDirectory) => {
-  const languages = identifyPostLanguages(postSummaries);
+  const languages = summaryService.identifyListedLanguages(postSummaries);
   const postSummariesOrderedByDescDate = removeUnlistedPosts(orderByDateDesc(postSummaries));
   buildHomepages(postSummariesOrderedByDescDate, outputDirectory, { availableLanguages: languages });
   buildLanguageSpecificHomepages(postSummariesOrderedByDescDate, outputDirectory, languages);
 };
 
-function identifyPostLanguages(postSummaries){
-  return listService.rejectRepeatedValues(postSummaries.map(summary => summary.lang));
+// posts without a date come after all the posts with a date
+function orderByDateDesc(postSummaries){
+  const datedSummaries = filterDatedSummaries(postSummaries).sort((a, b) => a.date > b.date ? -1 : 1);
+  return [...datedSummaries, ...postSummaries.filter(summary => !summary.date)];
 }
 
-function orderByDateDesc(postSummaries){
-  return [...postSummaries].sort((a, b) => a.date > b.date ? -1 : 1);
+function filterDatedSummaries(postSummaries){
+  return postSummaries.filter(summary => summary.date);
 }
 
 function removeUnlistedPosts(postSummaries){
@@ -55,7 +58,13 @@ function buildHomepages(postSummaries, outputDirectory, { lang, availableLanguag
     });
     fileService.write(buildFilepath(outputDirectory, pageNumber), html);
   });
-  feedService.build(postSummaryPages[0], lang);
+  feedService.build(selectFeedSummaries(postSummaries), lang);
+}
+
+// Atom requires a date in every entry
+function selectFeedSummaries(postSummaries){
+  const [feedSummaries] = listService.divideByNumberOfItems(filterDatedSummaries(postSummaries));
+  return feedSummaries;
 }
 
 function buildFilepath(outputDirectory, pageNumber){

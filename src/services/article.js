@@ -79,7 +79,8 @@ function buildFooter(languages, lang){
 function buildSeeAllPostsLink(languages, lang){
   const { seeAllPosts } = translationService.get(lang);
   const prefix = basePathService.resolvePrefix('../');
-  const href = languages.length > 1 ? `${prefix}l/${lang}` : prefix;
+  const hasLanguageHomepage = languages.length > 1 && languages.includes(lang);
+  const href = hasLanguageHomepage ? `${prefix}l/${lang}` : prefix;
   return `<a href=${href}>${seeAllPosts}</a>`;
 }
 

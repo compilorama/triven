@@ -1,6 +1,7 @@
 const path = require('path');
 const assetsService = require('./assets');
 const configService = require('./config');
+const listService = require('./list');
 
 const _public = {};
 
@@ -8,6 +9,12 @@ _public.build = (fileContent, filepath) => {
   const baseSummary = { title: 'Untitled', lang: configService.get().lang };
   const customSummary = buildCustomSummary(fileContent.split('\n'), filepath);
   return appendUrl({ ...baseSummary, ...customSummary }, filepath);
+};
+
+// only listed posts define the languages of the blog
+_public.identifyListedLanguages = summaries => {
+  const listedSummaries = summaries.filter(summary => !summary.unlisted);
+  return listService.rejectRepeatedValues(listedSummaries.map(summary => summary.lang));
 };
 
 function buildCustomSummary(lines, articleFilepath){
