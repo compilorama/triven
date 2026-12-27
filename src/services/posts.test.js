@@ -71,4 +71,34 @@ Brazil (Portuguese: Brasil; Brazilian Portuguese: [bɾaˈziw]), officially the F
       }
     ]);
   });
+
+
+  it('should keep the whole content of a post without metadata on its page and in its excerpt', async () => {
+    const directory = createProject({
+      'plain.md': 'Just text without metadata',
+      'table.md': 'A table:\n\n| Name |\n|---|\n| Triven |'
+    });
+    await runCommand(directory, ['build']);
+    const [plain] = JSON.parse(readProjectFile(directory, 'triven/posts.json'));
+    expect(readProjectFile(directory, 'triven/plain/index.html')).toContain('<p>Just text without metadata</p>');
+    expect(plain.excerpt).toEqual('Just text without metadata');
+    expect(readProjectFile(directory, 'triven/table/index.html')).toContain('<p>A table:</p>');
+  });
+
+  it('should keep the data of an external post that has only metadata', async () => {
+    const directory = createProject({ 'external.md': readMock('external-article.md') });
+    await runCommand(directory, ['build']);
+    const homepage = readProjectFile(directory, 'triven/index.html');
+    expect(JSON.parse(readProjectFile(directory, 'triven/posts.json'))).toEqual([{
+      title: 'The pearl and the mussels',
+      lang: 'en-US',
+      date: '2020-06-28',
+      url: 'https://rafaelcamargo.com/the-pearl-and-the-mussels',
+      external: true,
+      excerpt: 'Some external article'
+    }]);
+    expect(homepage).toContain('>The pearl and the mussels</a>');
+    expect(homepage).toContain('datetime="2020-06-28"');
+    expect(homepage).toContain('<p>Some external article</p>');
+  });
 });

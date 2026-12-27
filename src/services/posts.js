@@ -12,7 +12,10 @@ _public.buildData = filepaths => {
 };
 
 function removeMetadataLines(fileContent){
-  return fileContent.slice(fileContent.indexOf('---')+3).trim();
+  const lines = fileContent.split('\n');
+  // without a divider, the index is -1 and the whole content is kept
+  const dividerIndex = lines.findIndex(line => line.trim() === '---');
+  return lines.slice(dividerIndex + 1).join('\n').trim();
 }
 
 module.exports = _public;
