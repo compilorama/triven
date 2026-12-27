@@ -16,6 +16,14 @@ class FileService {
     return this.req(filepath);
   }
 
+  isModule(filepath){
+    try {
+      return !!require.resolve(filepath);
+    } catch(err) {
+      return false;
+    }
+  }
+
   copySync(srcFilepath, destFilepath){
     try {
       this.fileSystem.copyFileSync(srcFilepath, destFilepath);

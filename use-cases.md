@@ -25,6 +25,7 @@ Internal details (which module writes a file, how a cache works) do not belong h
 ## Configuration
 
 - Build with the default options if there is no `triven.config.js`, telling that they are being used: title `Triven`, language `en-US`, project root as source and `./triven` as output.
+- Fail the build, showing the error and writing no files, if `triven.config.js` exists but fails to load. The commands that do not build a blog still work.
 - Read posts from a custom `sourceDirectory`.
 - Write the blog to a custom `outputDirectory`.
 - Use a custom `title` on the homepage and on the feeds.
