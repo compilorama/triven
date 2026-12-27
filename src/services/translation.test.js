@@ -27,7 +27,7 @@ describe('Translation Service', () => {
       ...Object.fromEntries(posts)
     });
     await runCommand(directory, ['build']);
-    return page => readProjectFile(directory, `triven/${page}index.html`);
+    return { readHtmlPage: pageSlug => readProjectFile(directory, `triven${pageSlug}/index.html`) };
   }
 
   beforeEach(() => {
@@ -49,21 +49,21 @@ describe('Translation Service', () => {
     });
   });
 
-
   it('should replace the default labels by language on articles and homepages', async () => {
-    const read = await buildTranslatedBlog();
-    const portuguese = read('l/pt-BR/');
-    expect(read('post-10/')).toContain('>Ver tudo</a>');
-    expect(read('english/')).toContain('>See all posts</a>');
-    expect(portuguese).toContain('Continue lendo<span');
-    expect(portuguese).toContain('class="tn-older-link">Anteriores</a>');
-    expect(read('l/pt-BR/p/2/')).toContain('class="tn-newer-link">Posteriores</a>');
-    expect(portuguese).toContain('Idioma atual: Português BR');
-    expect(portuguese).toContain('Idiomas disponíveis:');
-    expect(portuguese).toContain('>Multi-idiomas</a>');
-    expect(portuguese).toContain('>Feeds</span>');
-    expect(portuguese).toContain('Feeds disponíveis:');
-    expect(read('l/en-US/')).toContain('Read more<span');
-    expect(read('l/en-US/')).toContain('>RSS Feeds</span>');
+    const { readHtmlPage } = await buildTranslatedBlog();
+    const portugueseHomepage = readHtmlPage('/l/pt-BR');
+    const englishHomepage = readHtmlPage('/l/en-US');
+    expect(readHtmlPage('/post-10')).toContain('<a href="../l/pt-BR">Ver tudo</a>');
+    expect(readHtmlPage('/english')).toContain('<a href="../l/en-US">See all posts</a>');
+    expect(readHtmlPage('/l/pt-BR/p/2')).toContain('<a href="../../" class="tn-newer-link">Posteriores</a>');
+    expect(portugueseHomepage).toContain('<a href="p/2" class="tn-older-link">Anteriores</a>');
+    expect(portugueseHomepage).toContain('Continue lendo<span class="tn-screen-reader-only">: Untitled</span></a>');
+    expect(portugueseHomepage).toContain('<span class="tn-screen-reader-only">Idioma atual: Português BR</span>');
+    expect(portugueseHomepage).toContain('<span class="tn-screen-reader-only">Idiomas disponíveis:</span>');
+    expect(portugueseHomepage).toContain('<a href="../../">Multi-idiomas</a>');
+    expect(portugueseHomepage).toContain('<span class="tn-settings-list-showing-trigger" aria-hidden="true">Feeds</span>');
+    expect(portugueseHomepage).toContain('<span class="tn-screen-reader-only">Feeds disponíveis:</span>');
+    expect(englishHomepage).toContain('Read more<span class="tn-screen-reader-only">: Untitled</span></a>');
+    expect(englishHomepage).toContain('<span class="tn-settings-list-showing-trigger" aria-hidden="true">RSS Feeds</span>');
   });
 });
