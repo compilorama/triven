@@ -2,13 +2,6 @@
 
 Problems found while listing the [use cases](use-cases.md), to be fixed after the new integration tests are in place. All of them were reproduced by running `triven build` on version 1.9.0, except for problem 6, reproduced with the sorting function. Each fix should come with its own test and, when it defines public behavior, its own item in `use-cases.md`.
 
-## 1. A post without metadata loses its first two characters
-
-- **How to reproduce:** build a markdown file that has no `---` divider, with the content `Just text without metadata`.
-- **Current behavior:** the article and its excerpt show `st text without metadata`.
-- **Expected behavior:** the whole content is kept.
-- **Cause:** `removeMetadataLines`, in `src/services/posts.js`, slices the content from `indexOf('---') + 3`. Without a divider, `indexOf` returns `-1`, so the slice starts at the third character.
-
 ## 2. A post without a date generates an invalid feed
 
 - **How to reproduce:** set `url` in `triven.config.js` and build a post that has no `date`.
