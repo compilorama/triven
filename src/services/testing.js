@@ -16,9 +16,12 @@ _public.getExpectedTrivenStylesheetHash = () => {
   return '6d4be2399e652dfdd2b6c554b0f123f1';
 };
 
-// each case has its own directory, named after it, which starts empty
+_public.projectCounts = {};
+
+// each project has its own directory, named after the case, which starts empty. Projects never
+// share one because Jest keeps the source of the files it has already loaded, as the config file
 _public.createProject = (files = {}) => {
-  const directory = path.join(TESTS_DIRECTORY, buildCaseName());
+  const directory = path.join(TESTS_DIRECTORY, buildProjectName());
   fs.rmSync(directory, { recursive: true, force: true });
   fs.mkdirSync(directory, { recursive: true });
   Object.entries(files).forEach(([filepath, content]) => writeProjectFile(directory, filepath, content));
@@ -54,9 +57,11 @@ _public.listProjectFiles = directory => {
 
 _public.readMock = filename => fs.readFileSync(path.join(__dirname, `../mocks/${filename}`));
 
-function buildCaseName(){
+function buildProjectName(){
   const { currentTestName } = expect.getState();
-  return currentTestName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const caseName = currentTestName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  _public.projectCounts[caseName] = (_public.projectCounts[caseName] || 0) + 1;
+  return `${caseName}-${_public.projectCounts[caseName]}`;
 }
 
 function writeProjectFile(directory, filepath, content){
