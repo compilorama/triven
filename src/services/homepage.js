@@ -4,19 +4,16 @@ const listService = require('./list');
 const { fileService } = require('./file');
 const { buildHrefPrefixes } = require('./homepage-href');
 const pageService = require('./page');
+const summaryService = require('./summary');
 
 const _public = {};
 
 _public.build = ([...postSummaries], outputDirectory) => {
-  const languages = identifyPostLanguages(postSummaries);
+  const languages = summaryService.identifyListedLanguages(postSummaries);
   const postSummariesOrderedByDescDate = removeUnlistedPosts(orderByDateDesc(postSummaries));
   buildHomepages(postSummariesOrderedByDescDate, outputDirectory, { availableLanguages: languages });
   buildLanguageSpecificHomepages(postSummariesOrderedByDescDate, outputDirectory, languages);
 };
-
-function identifyPostLanguages(postSummaries){
-  return listService.rejectRepeatedValues(postSummaries.map(summary => summary.lang));
-}
 
 // posts without a date come after all the posts with a date
 function orderByDateDesc(postSummaries){
